@@ -347,8 +347,8 @@ $('region').innerHTML = REGIONS.map((r) => `<button type="button" class="tile" d
 const KIND_PIC: Record<Kind, string> = { court: 'art_Kabul_economic.jpg', event: 'ev_art_event.jpg', dominance: 'ev_top_dominance.jpg' };
 $('kind').innerHTML = (Object.keys(KINDS) as Kind[]).map((k) => `<button type="button" class="tile" data-k="kind" data-v="${k}" aria-pressed="false"><img src="${A}${KIND_PIC[k]}" alt="">${KINDS[k]}</button>`).join('');
 $('evIcon').innerHTML =
-  '<button type="button" data-k="evIcon" data-v="" aria-pressed="false">Text</button>' +
-  (Object.keys(SUITS) as Suit[]).map((s) => `<button type="button" data-k="evIcon" data-v="${s}" aria-pressed="false" title="Favored suit changes to ${SUIT_SHORT[s].toLowerCase()}"><img src="${A}fav_${s}.png" alt="">${SUIT_SHORT[s]}</button>`).join('');
+  '<button type="button" data-k="evIcon" data-v="" aria-pressed="false">Title and effect</button>' +
+  (Object.keys(SUITS) as Suit[]).map((s) => `<button type="button" data-k="evIcon" data-v="${s}" aria-pressed="false" title="Favored suit changes to ${SUIT_SHORT[s].toLowerCase()}"><img src="${A}fav_${s}.png" alt="">${SUIT_SHORT[s]} icon</button>`).join('');
 $('evMode').innerHTML = Object.entries(EV_MODES).map(([k, v]) => `<button type="button" data-k="evMode" data-v="${k}" aria-pressed="false">${v}</button>`).join('');
 $('look').innerHTML = LOOKS.map((l) => `<button type="button" data-k="look" data-v="${l}" aria-pressed="false">${LOOK_LABEL[l]}</button>`).join('');
 const facSeg = (k: 'patriot' | 'prize', none: string) =>
@@ -393,6 +393,8 @@ function fill() {
 /** Show the editor sections that the card type uses. */
 function kindUi() {
   $('f').dataset.kind = cur.kind;
+  $in('evName').value = cur.name;
+  $in('evNum').value = cur.num;
   $('f').classList.toggle('icon-top', cur.kind === 'event' && !!cur.evIcon);
   $in('name').placeholder = cur.kind === 'court' ? 'Card title' : 'Title of the bottom half';
 }
@@ -403,7 +405,7 @@ function setKind(k: Kind) {
   if (k === 'court' || k === was) return;
   const d = blankOf(k);
   if (k === 'dominance') {
-    if (!cur.name || /^new (card|event)$/i.test(cur.name)) cur.name = d.name;
+    cur.name = d.name; // dominance checks are always titled like the real ones
     if (!cur.evT || was === 'event') cur.evT = d.evT;
     if (!cur.evX || was === 'event') cur.evX = d.evX;
     if (!cur.evBX || was === 'event') cur.evBX = d.evBX;
@@ -530,6 +532,12 @@ function flipIn() {
 /* edits */
 $('f').addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement;
+  if (t.id === 'evName' || t.id === 'evNum') {
+    if (t.id === 'evName') cur.name = $in('name').value = t.value;
+    else cur.num = $in('num').value = t.value;
+    changed();
+    return;
+  }
   if (!isTextField(t.id)) return;
   (cur as unknown as Record<string, unknown>)[t.id] = numeric.includes(t.id) ? +t.value : t.value;
   if (t.id === 'abT' || t.id === 'abX') limitActs();

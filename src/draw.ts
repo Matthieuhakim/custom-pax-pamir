@@ -1,7 +1,7 @@
 /* Canvas renderer: draws one card at 300 dpi (744 x 1039), scaled by `s`.
  * Every coordinate here was measured from the real Pax Pamir 2e court cards. */
 import { A, META, getImg, sp } from './assets';
-import { ART, EVENT_ART_H, EVENT_ART_TOP, H, W, actionCount, actionSprite, hasAbility, maxActions, type Card, type Impact } from './model';
+import { ART, DC_TEXT, EVENT_ART_H, EVENT_ART_TOP, H, W, actionCount, actionSprite, hasAbility, maxActions, type Card, type Impact } from './model';
 
 const INK = '#231f20';
 type Ctx = CanvasRenderingContext2D;
@@ -313,9 +313,15 @@ async function drawEvent(cv: HTMLCanvasElement, card: Card, s: number, opt: Draw
       y += lh;
     }
   };
-  if (icon) at(c, icon, W / 2, 127, 1.22);
-  else block(card.evT, card.evX, 127, 175);
-  block(card.name, card.evBX, 886, 190);
+  if (k === 'dominance') {
+    // dominance checks always carry the real cards' wording
+    block('Dominance Check', DC_TEXT, 127, 175);
+    block('Dominance Check', DC_TEXT, 886, 190);
+  } else {
+    if (icon) at(c, icon, W / 2, 127, 1.22);
+    else block(card.evT, card.evX, 127, 175);
+    block(card.name, card.evBX, 886, 190);
+  }
   if (card.num) {
     c.fillStyle = ink;
     c.font = '400 21px "Libre Baskerville","Baskervville",serif';
