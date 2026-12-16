@@ -4,7 +4,7 @@ import { A, forgetImg, getImg, loadFonts, loadMeta } from './assets';
 import { cardCanvas, draw } from './draw';
 import { buildPdf, type Paper } from './pdf';
 import {
-  ACTION_ORDER, ACTS, COUNTED, EV_MODES, FACT, IMP, KINDS, LOOKS, MAX_IMPACTS, REGIONS, SUITS, W,
+  ACTION_ORDER, ACTS, ART, COUNTED, EVENT_ART_H, EVENT_ART_TOP, EV_MODES, FACT, IMP, KINDS, LOOKS, MAX_IMPACTS, REGIONS, SUITS, W, H, ZOOM_MAX, ZOOM_MIN,
   actionCount, actionSprite, blank, blankOf, fix, samples, hasAbility, isCounted, isFav, maxActions, norm, uid,
   type Action, type Card, type CountedAction, type Kind, type Impact, type Suit,
 } from './model';
@@ -378,9 +378,9 @@ function actionTiles() {
   }).join('');
 }
 
-const textFields = ['name', 'num', 'flavor', 'abT', 'abX', 'evT', 'evX', 'evBX', 'blend', 'zoom', 'px', 'py'] as const;
+const textFields = ['name', 'num', 'flavor', 'abT', 'abX', 'evT', 'evX', 'evBX', 'blend', 'zoom', 'px', 'py', 'rot'] as const;
 type TextField = (typeof textFields)[number];
-const numeric: TextField[] = ['blend', 'zoom', 'px', 'py'];
+const numeric: TextField[] = ['blend', 'zoom', 'px', 'py', 'rot'];
 const isTextField = (k: string): k is TextField => (textFields as readonly string[]).includes(k);
 
 /** Sync every control with the current card. */
@@ -433,6 +433,8 @@ function photoUi() {
   $('drop').classList.toggle('has', has);
   $('drop').querySelector('strong')!.textContent = has ? 'Replace the photo' : 'Drop a photo here';
   $<HTMLAnchorElement>('pickReal').href = `#/portraits/${cur.id}`;
+  $('cv').classList.toggle('movable', has);
+  picOut();
   $('bCutUndo').hidden = !(undoPhoto && undoPhoto.id === cur.id);
   if (!cutBusy) $('cutMsg').textContent = '';
 }
@@ -549,6 +551,7 @@ $('f').addEventListener('input', (e) => {
   if (!isTextField(t.id)) return;
   (cur as unknown as Record<string, unknown>)[t.id] = numeric.includes(t.id) ? +t.value : t.value;
   if (t.id === 'abT' || t.id === 'abX') limitActs();
+  if (t.id === 'zoom' || t.id === 'rot') picOut();
   changed();
 });
 $('f').addEventListener('submit', (e) => e.preventDefault());
@@ -661,10 +664,7 @@ async function takePhoto(f: File | undefined) {
   URL.revokeObjectURL(url);
   cur.photo = c.toDataURL(/png|webp|gif/.test(f.type) ? 'image/png' : 'image/jpeg', 0.9);
   undoPhoto = null;
-  cur.zoom = 100;
-  cur.px = 0;
-  cur.py = 0;
-  for (const k2 of ['zoom', 'px', 'py'] as const) $in(k2).value = String(cur[k2]);
+  resetPic();
   photoUi();
   changed();
 }
@@ -710,6 +710,131 @@ $('noPhoto').onclick = () => {
   photoUi();
   changed();
 };
+
+/* picture controls: size, rotation, mirror, and dragging on the preview */
+/** The picture area of the current card, in card px at 300 dpi. */
+const picArea = () => (cur.kind === 'court' ? { top: 0, w: W, h: ART } : { top: EVENT_ART_TOP, w: W, h: EVENT_ART_H });
+function picOut() {
+  $('zoomOut').textContent = `${Math.round(cur.zoom)}%`;
+  $('rotOut').textContent = `${Math.round(cur.rot)}°`;
+  $('bFlip').setAttribute('aria-pressed', String(!!cur.flip));
+}
+function picSync() {
+  for (const k of ['zoom', 'px', 'py', 'rot'] as const) $in(k).value = String(cur[k]);
+  picOut();
+}
+function resetPic() {
+  Object.assign(cur, { zoom: 100, px: 0, py: 0, rot: 0, flip: false });
+  picSync();
+}
+/** Zoom that makes the (rotated) photo just fit inside the area, or just cover it. */
+async function zoomFor(mode: 'fit' | 'fill'): Promise<number | null> {
+  const i = await getImg(cur.photo);
+  if (!i) return null;
+  const { w: aw, h: ah } = picArea();
+  const r = (cur.rot * Math.PI) / 180, c = Math.abs(Math.cos(r)), s = Math.abs(Math.sin(r));
+  const bw = i.width * c + i.height * s, bh = i.width * s + i.height * c; // rotated bounding box
+  const base = Math.max(aw / i.width, ah / i.height); // zoom 100
+  const k = mode === 'fit' ? Math.min(aw / bw, ah / bh) : Math.max(aw / bw, ah / bh);
+  return Math.round(((100 * k) / base) * 10) / 10;
+}
+const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
+for (const [id, mode] of [['bFit', 'fit'], ['bFill', 'fill']] as const) {
+  $(id).onclick = async () => {
+    const z = await zoomFor(mode);
+    if (z == null) return;
+    Object.assign(cur, { zoom: clampZoom(z), px: 0, py: 0 });
+    picSync();
+    changed();
+  };
+}
+const turn = (d: number) => {
+  cur.rot = ((((cur.rot + d + 180) % 360) + 360) % 360) - 180;
+  picSync();
+  changed();
+};
+$('bRotL').onclick = () => turn(-90);
+$('bRotR').onclick = () => turn(90);
+$('bFlip').onclick = () => {
+  cur.flip = !cur.flip;
+  picOut();
+  changed();
+};
+$('bPicReset').onclick = () => {
+  resetPic();
+  changed();
+};
+
+/** Zoom by a factor, keeping the point under the pointer (card px) where it is. */
+function zoomAt(f: number, u: number, v: number) {
+  const { top, w: aw, h: ah } = picArea();
+  const z = clampZoom(cur.zoom * f);
+  const ratio = z / cur.zoom;
+  const cx = aw / 2 + (cur.px / 100) * aw, cy = top + ah / 2 + (cur.py / 100) * ah;
+  cur.px = ((u + (cx - u) * ratio - aw / 2) / aw) * 100;
+  cur.py = ((v + (cy - v) * ratio - top - ah / 2) / ah) * 100;
+  cur.zoom = z;
+  picSync();
+  changed();
+}
+/** Pointer position in card px (300 dpi). */
+const cardPt = (e: { clientX: number; clientY: number }) => {
+  const r = cv.getBoundingClientRect();
+  return { u: ((e.clientX - r.left) / r.width) * W, v: ((e.clientY - r.top) / r.height) * H };
+};
+const inPic = (v: number) => {
+  const { top, h } = picArea();
+  return v >= top && v <= top + h;
+};
+const ptrs = new Map<number, { u: number; v: number }>();
+let picDrag = false;
+cv.addEventListener('pointerdown', (e) => {
+  if (!cur.photo || !inPic(cardPt(e).v)) return;
+  e.preventDefault();
+  cv.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, cardPt(e));
+  picDrag = true;
+  cv.classList.add('dragging');
+  tilt.style.setProperty('--rx', '0deg');
+  tilt.style.setProperty('--ry', '0deg');
+});
+cv.addEventListener('pointermove', (e) => {
+  const was = ptrs.get(e.pointerId);
+  if (!was) return;
+  const now = cardPt(e);
+  const { w: aw, h: ah } = picArea();
+  if (ptrs.size === 1) {
+    cur.px += ((now.u - was.u) / aw) * 100;
+    cur.py += ((now.v - was.v) / ah) * 100;
+    ptrs.set(e.pointerId, now);
+    picSync();
+    changed();
+    return;
+  }
+  // two fingers: pinch to resize around their middle
+  const other = [...ptrs.entries()].find(([id]) => id !== e.pointerId)![1];
+  const d0 = Math.hypot(was.u - other.u, was.v - other.v), d1 = Math.hypot(now.u - other.u, now.v - other.v);
+  ptrs.set(e.pointerId, now);
+  if (d0 > 4) zoomAt(d1 / d0, (now.u + other.u) / 2, (now.v + other.v) / 2);
+});
+const endDrag = (e: PointerEvent) => {
+  ptrs.delete(e.pointerId);
+  if (ptrs.size) return;
+  picDrag = false;
+  cv.classList.remove('dragging');
+};
+cv.addEventListener('pointerup', endDrag);
+cv.addEventListener('pointercancel', endDrag);
+cv.addEventListener(
+  'wheel',
+  (e) => {
+    const p = cardPt(e);
+    if (!cur.photo || !inPic(p.v)) return;
+    e.preventDefault();
+    zoomAt(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.004), p.u, p.v);
+  },
+  { passive: false },
+);
 
 /* background remover: runs in the browser, loaded on first use */
 let undoPhoto: { id: string; photo: string } | null = null;
@@ -926,6 +1051,7 @@ $('bPng').onclick = async () => {
 const tilt = $('tilt');
 if (!reduced && matchMedia('(hover: hover)').matches) {
   tilt.addEventListener('pointermove', (e) => {
+    if (picDrag) return;
     const r = tilt.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
     tilt.style.setProperty('--rx', `${(-y * 7).toFixed(2)}deg`);

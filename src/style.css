@@ -352,3 +352,9 @@ canvas[data-card].drawn{opacity:1}
 .pt-cut{border:1px solid var(--line);border-radius:var(--r-sm);padding:10px}
 .pt-cut img{width:100%;height:auto}
 .pt-x{position:absolute;top:10px;right:10px;z-index:1}
+#cv.movable{cursor:grab;touch-action:none}
+#cv.dragging{cursor:grabbing}
+.pic-btns{gap:6px}
+.sliders output{font-family:var(--sans);color:var(--muted);font-size:14px;margin-left:4px;letter-spacing:0;text-transform:none}
+.drag-tip{margin-top:-4px}
+.btn[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
