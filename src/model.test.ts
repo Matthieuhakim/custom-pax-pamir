@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actionCount, actionSprite, fix, norm, samples } from './model';
+import { actionCount, actionSprite, blankOf, fix, norm, samples } from './model';
 
 describe('impact order (norm)', () => {
   it('puts tribe first, groups same icons, leverage then favored suit last', () => {
@@ -48,5 +48,19 @@ describe('action icon counts', () => {
   it('names the sprite with the count only when above 1', () => {
     expect(actionSprite('move', 3, 'military')).toBe('act_move3_military');
     expect(actionSprite('tax', 1, 'economic')).toBe('act_tax_economic');
+  });
+});
+
+describe('event and dominance check cards', () => {
+  it('keeps the card type and event fields, and repairs bad ones', () => {
+    const c = fix({ kind: 'event', evIcon: 'military', evMode: 'until', evT: 'A', evX: 'B', evBX: 'C' });
+    expect(c).toMatchObject({ kind: 'event', evIcon: 'military', evMode: 'until', evT: 'A', evX: 'B', evBX: 'C' });
+    expect(fix({ kind: 'joker', evIcon: 'magic', evMode: 'never' })).toMatchObject({ kind: 'court', evIcon: '', evMode: 'purchased' });
+  });
+  it('starts dominance checks with the real wording on both halves', () => {
+    const d = blankOf('dominance');
+    expect(d.name).toBe('Dominance Check');
+    expect(d.evX).toBe(d.evBX);
+    expect(d.evX).toContain('Resolve a Dominance Check.');
   });
 });

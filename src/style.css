@@ -299,3 +299,16 @@ canvas[data-card].drawn{opacity:1}
 .cnt button:hover{color:var(--ink)}
 .cnt.on button[aria-pressed=true]{background:#fff;color:var(--acc);box-shadow:var(--sh1)}
 .hero h1{font-size:clamp(44px,6.4vw,76px)}
+
+/* card types */
+.tiles.three{grid-template-columns:repeat(3,1fr)}
+.tiles.three .tile{grid-auto-flow:column;justify-content:center;align-items:center;gap:8px;padding:8px 6px;font-size:15px}
+.tiles.three .tile img{height:34px;width:24px;object-fit:cover;border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+#f[data-kind=court] .ev-only{display:none!important}
+#f:not([data-kind=court]) .court-only{display:none!important}
+#f[data-kind=dominance] .event-only{display:none!important}
+#f.icon-top .ev-top-text{display:none}
+.half{display:grid;gap:10px;padding:12px 14px;border-radius:12px;background:var(--bg2)}
+.half-tag{font:400 17px var(--fellsc);letter-spacing:.04em}
+.half .seg{background:var(--surface)}
+.seg img{width:20px;height:20px;object-fit:contain}

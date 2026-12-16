@@ -33,16 +33,24 @@ function tidy(d: Deck): Deck {
   return d;
 }
 
-const SAMPLES_KEY = 'pp-samples-v2';
-/** Give everyone the sample deck once; if they delete it, it stays deleted. */
+const SAMPLES_KEY = 'pp-samples-v3';
+/** Give everyone the sample deck once (and new sample cards when they are added); deleted samples stay deleted. */
 function withSamples(s: Saved): Saved {
   try {
     if (localStorage.getItem(SAMPLES_KEY)) return s;
+    const had = !!localStorage.getItem('pp-samples-v2');
     localStorage.setItem(SAMPLES_KEY, '1');
+    const deck = s.decks.find((d) => d.name === 'Sample deck');
+    if (!deck) {
+      if (!had) s.decks.push(newDeck('Sample deck', samples()));
+      return s;
+    }
+    // v3 added event and dominance check samples: add the ones this deck lacks
+    const names = new Set(deck.cards.map((c) => c.name));
+    deck.cards.push(...samples().filter((c) => c.kind !== 'court' && !names.has(c.name)));
   } catch {
-    return s;
+    /* no storage: nothing to remember */
   }
-  if (!s.decks.some((d) => d.name === 'Sample deck')) s.decks.push(newDeck('Sample deck', samples()));
   return s;
 }
 

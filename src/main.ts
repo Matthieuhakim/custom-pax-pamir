@@ -4,9 +4,9 @@ import { A, forgetImg, getImg, loadFonts, loadMeta } from './assets';
 import { cardCanvas, draw } from './draw';
 import { buildPdf, type Paper } from './pdf';
 import {
-  ACTION_ORDER, ACTS, COUNTED, FACT, IMP, LOOKS, MAX_IMPACTS, REGIONS, SUITS, W,
-  actionCount, actionSprite, blank, fix, samples, hasAbility, isCounted, isFav, maxActions, norm, uid,
-  type Action, type Card, type CountedAction, type Impact, type Suit,
+  ACTION_ORDER, ACTS, COUNTED, EV_MODES, FACT, IMP, KINDS, LOOKS, MAX_IMPACTS, REGIONS, SUITS, W,
+  actionCount, actionSprite, blank, blankOf, fix, samples, hasAbility, isCounted, isFav, maxActions, norm, uid,
+  type Action, type Card, type CountedAction, type Kind, type Impact, type Suit,
 } from './model';
 import { currentDeck, deckById, findCard, newDeck, onSaveError, parseDeckFile, persist, state, type Deck } from './store';
 
@@ -344,6 +344,12 @@ $('suit').innerHTML = (Object.keys(SUITS) as Suit[])
   .map((s) => `<button type="button" class="tile" data-k="suit" data-v="${s}" aria-pressed="false"><img src="${A}badge_${s}.png" alt=""><span>${SUIT_SHORT[s]}</span></button>`)
   .join('');
 $('region').innerHTML = REGIONS.map((r) => `<button type="button" class="tile" data-k="region" data-v="${r}" aria-pressed="false"><img src="${A}region_${r}.png" alt=""><span>${r}</span></button>`).join('');
+const KIND_PIC: Record<Kind, string> = { court: 'art_Kabul_economic.jpg', event: 'ev_art_event.jpg', dominance: 'ev_top_dominance.jpg' };
+$('kind').innerHTML = (Object.keys(KINDS) as Kind[]).map((k) => `<button type="button" class="tile" data-k="kind" data-v="${k}" aria-pressed="false"><img src="${A}${KIND_PIC[k]}" alt="">${KINDS[k]}</button>`).join('');
+$('evIcon').innerHTML =
+  '<button type="button" data-k="evIcon" data-v="" aria-pressed="false">Text</button>' +
+  (Object.keys(SUITS) as Suit[]).map((s) => `<button type="button" data-k="evIcon" data-v="${s}" aria-pressed="false" title="Favored suit changes to ${SUIT_SHORT[s].toLowerCase()}"><img src="${A}fav_${s}.png" alt="">${SUIT_SHORT[s]}</button>`).join('');
+$('evMode').innerHTML = Object.entries(EV_MODES).map(([k, v]) => `<button type="button" data-k="evMode" data-v="${k}" aria-pressed="false">${v}</button>`).join('');
 $('look').innerHTML = LOOKS.map((l) => `<button type="button" data-k="look" data-v="${l}" aria-pressed="false">${LOOK_LABEL[l]}</button>`).join('');
 const facSeg = (k: 'patriot' | 'prize', none: string) =>
   `<button type="button" data-k="${k}" data-v="" aria-pressed="false">${none}</button>` +
@@ -367,7 +373,7 @@ function actionTiles() {
   }).join('');
 }
 
-const textFields = ['name', 'num', 'flavor', 'abT', 'abX', 'blend', 'zoom', 'px', 'py'] as const;
+const textFields = ['name', 'num', 'flavor', 'abT', 'abX', 'evT', 'evX', 'evBX', 'blend', 'zoom', 'px', 'py'] as const;
 type TextField = (typeof textFields)[number];
 const numeric: TextField[] = ['blend', 'zoom', 'px', 'py'];
 const isTextField = (k: string): k is TextField => (textFields as readonly string[]).includes(k);
@@ -382,6 +388,31 @@ function fill() {
   acts();
   photoUi();
   abUi();
+  kindUi();
+}
+/** Show the editor sections that the card type uses. */
+function kindUi() {
+  $('f').dataset.kind = cur.kind;
+  $('f').classList.toggle('icon-top', cur.kind === 'event' && !!cur.evIcon);
+  $in('name').placeholder = cur.kind === 'court' ? 'Card title' : 'Title of the bottom half';
+}
+/** Switching type keeps everything typed so far and fills empty event text with the real cards' wording. */
+function setKind(k: Kind) {
+  const was = cur.kind;
+  cur.kind = k;
+  if (k === 'court' || k === was) return;
+  const d = blankOf(k);
+  if (k === 'dominance') {
+    if (!cur.name || /^new (card|event)$/i.test(cur.name)) cur.name = d.name;
+    if (!cur.evT || was === 'event') cur.evT = d.evT;
+    if (!cur.evX || was === 'event') cur.evX = d.evX;
+    if (!cur.evBX || was === 'event') cur.evBX = d.evBX;
+    cur.evIcon = '';
+  } else {
+    if (!cur.name || /^new card$/i.test(cur.name) || was === 'dominance') cur.name = d.name;
+    for (const f of ['evT', 'evX', 'evBX'] as const) if (!cur[f] || was === 'dominance') cur[f] = d[f];
+  }
+  for (const f of ['name', 'evT', 'evX', 'evBX'] as const) $in(f).value = cur[f];
 }
 function pressed() {
   $$<HTMLButtonElement>('#f [data-k]').forEach((b) => {
@@ -508,9 +539,11 @@ $('f').addEventListener('submit', (e) => e.preventDefault());
 $('f').addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-k]');
   if (!b) return;
-  const k = b.dataset.k as 'suit' | 'region' | 'rank' | 'look' | 'patriot' | 'prize';
+  const k = b.dataset.k as 'suit' | 'region' | 'rank' | 'look' | 'patriot' | 'prize' | 'kind' | 'evIcon' | 'evMode';
   const v = b.dataset.v!;
-  (cur as unknown as Record<string, unknown>)[k] = k === 'rank' ? +v : v;
+  if (k === 'kind') setKind(v as Kind);
+  else (cur as unknown as Record<string, unknown>)[k] = k === 'rank' ? +v : v;
+  if (k === 'kind' || k === 'evIcon') kindUi();
   if (k === 'suit') {
     const n0 = cur.impacts.length;
     cur.impacts = norm(cur.impacts, cur.suit);
