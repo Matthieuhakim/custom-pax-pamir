@@ -63,6 +63,21 @@ const LOOK_FILTER: Record<Card['look'], string> = {
   natural: 'none',
 };
 
+/**
+ * Draw the photo in a picture area of aw x ah: scaled to cover the area at zoom 100,
+ * then moved by px / py (% of the area), turned by rot degrees and mirrored if flip.
+ */
+export function placePhoto(o: CanvasRenderingContext2D, img: HTMLImageElement, aw: number, ah: number, card: Card, s: number) {
+  const k = Math.max(aw / img.width, ah / img.height) * (card.zoom / 100);
+  const dw = img.width * k, dh = img.height * k;
+  o.save();
+  o.translate((aw / 2 + (card.px / 100) * aw) * s, (ah / 2 + (card.py / 100) * ah) * s);
+  if (card.rot) o.rotate((card.rot * Math.PI) / 180);
+  if (card.flip) o.scale(-1, 1);
+  o.drawImage(img, (-dw / 2) * s, (-dh / 2) * s, dw * s, dh * s);
+  o.restore();
+}
+
 export interface DrawOptions {
   /** Clip to rounded corners (default true). */
   round?: boolean;
@@ -103,11 +118,8 @@ export async function draw(cv: HTMLCanvasElement, card: Card, s: number, opt: Dr
     off.width = Math.ceil(W * s);
     off.height = Math.ceil(ART * s);
     const o = off.getContext('2d')!;
-    const k = Math.max(W / photo.width, ART / photo.height) * (card.zoom / 100);
-    const dw = photo.width * k, dh = photo.height * k;
-    const dx = (W - dw) / 2 + (card.px / 100) * W, dy = (ART - dh) / 2 + (card.py / 100) * ART;
     o.filter = LOOK_FILTER[card.look] || 'none';
-    o.drawImage(photo, dx * s, dy * s, dw * s, dh * s);
+    placePhoto(o, photo, W, ART, card, s);
     o.filter = 'none';
     if (card.blend > 0) {
       o.globalCompositeOperation = 'destination-out';
@@ -269,12 +281,13 @@ async function drawEvent(cv: HTMLCanvasElement, card: Card, s: number, opt: Draw
     off.width = Math.ceil(W * s);
     off.height = Math.ceil(EVENT_ART_H * s);
     const o = off.getContext('2d')!;
-    const z = photo ? card.zoom / 100 : 1;
-    const kk = Math.max(W / pic.width, EVENT_ART_H / pic.height) * z;
-    const dw = pic.width * kk, dh = pic.height * kk;
-    const dx = (W - dw) / 2 + (photo ? (card.px / 100) * W : 0), dy = (EVENT_ART_H - dh) / 2 + (photo ? (card.py / 100) * EVENT_ART_H : 0);
-    if (photo) o.filter = LOOK_FILTER[card.look] || 'none';
-    o.drawImage(pic, dx * s, dy * s, dw * s, dh * s);
+    if (photo) {
+      o.filter = LOOK_FILTER[card.look] || 'none';
+      placePhoto(o, photo, W, EVENT_ART_H, card, s);
+    } else {
+      const kk = Math.max(W / pic.width, EVENT_ART_H / pic.height);
+      o.drawImage(pic, ((W - pic.width * kk) / 2) * s, ((EVENT_ART_H - pic.height * kk) / 2) * s, pic.width * kk * s, pic.height * kk * s);
+    }
     c.drawImage(off, 0, EVENT_ART_TOP, W, EVENT_ART_H);
   }
   if (top) c.drawImage(top, 0, 0, W, EVENT_ART_TOP);

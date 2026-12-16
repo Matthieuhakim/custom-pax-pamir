@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { actionCount, actionSprite, blankOf, fix, norm, samples } from './model';
+import { ZOOM_MAX } from './model';
 
 describe('impact order (norm)', () => {
   it('puts tribe first, groups same icons, leverage then favored suit last', () => {
@@ -62,5 +63,16 @@ describe('event and dominance check cards', () => {
     expect(d.name).toBe('Dominance Check');
     expect(d.evX).toBe(d.evBX);
     expect(d.evX).toContain('Resolve a Dominance Check.');
+  });
+});
+
+describe('photo settings', () => {
+  it('repairs old or broken photo settings', () => {
+    const d = fix({ zoom: 2000, px: 'x', rot: undefined, flip: 'yes' });
+    expect(d.zoom).toBe(ZOOM_MAX);
+    expect(d.px).toBe(0);
+    expect(d.rot).toBe(0);
+    expect(d.flip).toBe(false);
+    expect(fix({ zoom: 40 }).zoom).toBe(40);
   });
 });

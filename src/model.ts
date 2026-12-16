@@ -59,9 +59,14 @@ export interface Card {
   photo: string;
   look: Look;
   blend: number;
+  /** Photo size, in % of the size that just covers the picture area (below 100 leaves empty space). */
   zoom: number;
+  /** Photo offset, in % of the picture area's width / height. */
   px: number;
   py: number;
+  /** Photo rotation in degrees, and mirror image. */
+  rot: number;
+  flip: boolean;
   print: boolean;
   /* event and dominance check cards: "if discarded" half on top, "if purchased" half below (title = name) */
   evT: string;
@@ -71,6 +76,10 @@ export interface Card {
   evBX: string;
   evMode: EvMode;
 }
+
+/** Photo zoom limits, in %. */
+export const ZOOM_MIN = 10;
+export const ZOOM_MAX = 500;
 
 export const MAX_IMPACTS = 4;
 export const MAX_ACTIONS = 3;
@@ -82,7 +91,7 @@ export const uid = () => Math.random().toString(36).slice(2, 10);
 
 export const blank = (): Card => ({
   id: uid(), kind: 'court', name: 'New card', region: 'Kabul', num: '', suit: 'political', rank: 1, patriot: '', prize: '',
-  impacts: [], actions: [], actionCounts: {}, flavor: '', abT: '', abX: '', ability: false, photo: '', look: 'engraving', blend: 0, zoom: 100, px: 0, py: 0, print: true,
+  impacts: [], actions: [], actionCounts: {}, flavor: '', abT: '', abX: '', ability: false, photo: '', look: 'engraving', blend: 0, zoom: 100, px: 0, py: 0, rot: 0, flip: false, print: true,
   evT: '', evX: '', evIcon: '', evBX: '', evMode: 'purchased',
 });
 
@@ -162,5 +171,8 @@ export function fix(x: unknown): Card {
   if (!(d.evMode in EV_MODES)) d.evMode = 'purchased';
   if (d.evIcon && !(d.evIcon in SUITS)) d.evIcon = '';
   for (const k of ['evT', 'evX', 'evBX'] as const) if (typeof d[k] !== 'string') d[k] = '';
+  for (const k of ['zoom', 'px', 'py', 'rot'] as const) if (typeof d[k] !== 'number' || !Number.isFinite(d[k])) d[k] = k === 'zoom' ? 100 : 0;
+  d.zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, d.zoom));
+  d.flip = d.flip === true;
   return d;
 }
