@@ -21,6 +21,7 @@
     <a href="#/" data-nav="home">Home</a>
     <a href="#/create" data-nav="create">Create</a>
     <a href="#/decks" data-nav="decks">Decks</a>
+    <a href="#/portraits" data-nav="portraits">Portraits</a>
   </nav>
   <button type="button" class="btn primary sm" data-act="new-card"><span aria-hidden="true">+</span> New card</button>
 </header>
@@ -130,6 +131,10 @@
           <span><strong>Drop a photo here</strong> or click to choose</span>
           <span class="fine court-only">A cut-out PNG with a transparent background looks most like the real cards.</span>
         </label>
+        <div class="row photo-src court-only">
+          <a class="btn ghost sm" id="pickReal" href="#/portraits">Use a real card's portrait</a>
+          <a class="link fine" href="#/portraits">How to make an AI portrait →</a>
+        </div>
         <div class="photo-tools" id="photoTools" hidden>
           <div class="field">
             <span class="lbl">Look</span>
@@ -141,7 +146,13 @@
             <label><span class="lbl">Left / right</span><input type="range" id="px" min="-50" max="50"></label>
             <label><span class="lbl">Up / down</span><input type="range" id="py" min="-50" max="50"></label>
           </div>
-          <button type="button" class="btn ghost sm" id="noPhoto">Remove photo</button>
+          <div class="row cut-row">
+            <button type="button" class="btn sm" id="bCut" title="Cut the person out of the picture, in your browser">Remove background</button>
+            <button type="button" class="btn ghost sm" id="bCutUndo" hidden>Undo cut-out</button>
+            <button type="button" class="btn ghost sm" id="bPhotoDl" title="Save the portrait as a PNG">Download portrait</button>
+            <button type="button" class="btn ghost sm" id="noPhoto">Remove photo</button>
+          </div>
+          <p class="fine" id="cutMsg" role="status" aria-live="polite"></p>
         </div>
       </section>
 
@@ -252,6 +263,58 @@
 
   <div class="card-grid" id="cardGrid"></div>
 </main>
+
+
+<!-- ========== REAL PORTRAITS ========== -->
+<main id="v-portraits" class="view" hidden>
+  <a href="#" class="link back-link" id="ptBack" hidden>← Back to the card</a>
+  <div class="page-head">
+    <div>
+      <h1>Card portraits</h1>
+      <p class="muted" id="ptLead">The portraits from all 100 real court cards, already cut out on a transparent background. Use one as it is, or download it and repaint it with an AI app.</p>
+    </div>
+  </div>
+
+  <section class="ai-help" aria-labelledby="aiTitle">
+    <div class="ai-steps">
+      <h2 id="aiTitle">Make an AI portrait in the game's style</h2>
+      <ol>
+        <li>Pick a real card below and click <strong>Download cut-out</strong>. That's your style reference.</li>
+        <li>In ChatGPT or Gemini, attach the cut-out and a photo of the person, and paste the prompt.</li>
+        <li>Upload the AI picture on your card. If it came back with a background, click <strong>Remove background</strong> in the Portrait panel. It runs in your browser, free.</li>
+      </ol>
+    </div>
+    <div class="ai-prompt">
+      <label class="lbl" for="aiPrompt">Prompt</label>
+      <textarea id="aiPrompt" rows="8" readonly></textarea>
+      <button type="button" class="btn sm" id="bCopyPrompt">Copy prompt</button>
+    </div>
+  </section>
+
+  <div class="pt-filters">
+    <label class="pt-search"><span class="sr">Search</span><input type="search" id="ptQ" placeholder="Search by name or number"></label>
+    <div class="seg" id="ptRegion" role="group" aria-label="Region"></div>
+    <div class="seg" id="ptSuit" role="group" aria-label="Suit"></div>
+  </div>
+  <div class="pt-grid" id="ptGrid" aria-live="polite"></div>
+</main>
+
+<dialog id="ptDlg" class="pt-dlg" aria-labelledby="ptName">
+  <button type="button" class="icon-btn pt-x" id="ptClose" aria-label="Close">✕</button>
+  <div class="pt-body">
+    <figure class="pt-card"><img id="ptFull" alt=""><figcaption>The real card</figcaption></figure>
+    <div class="pt-side">
+      <p class="eyebrow" id="ptMeta"></p>
+      <h2 id="ptName"></h2>
+      <figure class="pt-cut checker"><img id="ptCut" alt=""><figcaption>Cut-out, transparent background</figcaption></figure>
+      <div class="row pt-acts">
+        <button type="button" class="btn primary" id="ptUse">Use on a new card</button>
+        <button type="button" class="btn" id="ptDlCut">Download cut-out (PNG)</button>
+        <button type="button" class="btn ghost" id="ptDlFull">Download card (JPG)</button>
+      </div>
+    </div>
+  </div>
+</dialog>
 
 <footer class="foot">Card art, icons and card back from the Pax Pamir (Second Edition) print-and-play files and the Rally the Troops module (CC BY-NC-SA 4.0), by Cole Wehrle and Wehrlegig Games. A fan project for personal, non-commercial use only.</footer>
 <div id="toast" role="status" aria-live="polite"></div>

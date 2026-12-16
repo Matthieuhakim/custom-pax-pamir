@@ -8,6 +8,7 @@ import {
   actionCount, actionSprite, blank, blankOf, fix, samples, hasAbility, isCounted, isFav, maxActions, norm, uid,
   type Action, type Card, type CountedAction, type Kind, type Impact, type Suit,
 } from './model';
+import { AI_PROMPT, cutUrl, fullUrl, realCards, realFit, thumbUrl, type RealCard } from './portraits';
 import { currentDeck, deckById, findCard, newDeck, onSaveError, parseDeckFile, persist, state, type Deck } from './store';
 
 /* ---------- small helpers ---------- */
@@ -68,13 +69,14 @@ function paintAll(root: ParentNode, cards: Card[]) {
 }
 
 /* ---------- routing ---------- */
-type Route = { view: 'home' } | { view: 'create'; id?: string } | { view: 'decks' } | { view: 'deck'; id: string };
+type Route = { view: 'home' } | { view: 'create'; id?: string } | { view: 'decks' } | { view: 'deck'; id: string } | { view: 'portraits'; id?: string };
 function parse(): Route {
   const [, a, b] = location.hash.split('/');
   if (a === 'card' && b) return { view: 'create', id: b };
   if (a === 'create') return { view: 'create' };
   if (a === 'decks') return { view: 'decks' };
   if (a === 'deck' && b) return { view: 'deck', id: b };
+  if (a === 'portraits') return { view: 'portraits', id: b || undefined };
   return { view: 'home' };
 }
 const go = (hash: string) => {
@@ -84,7 +86,7 @@ const go = (hash: string) => {
 
 let shown = '';
 function show(view: string) {
-  for (const v of ['home', 'create', 'decks', 'deck']) {
+  for (const v of ['home', 'create', 'decks', 'deck', 'portraits']) {
     const el = $(`v-${v}`);
     const on = v === view;
     el.hidden = !on;
@@ -107,6 +109,9 @@ function route() {
   } else if (r.view === 'decks') {
     show('decks');
     decksView();
+  } else if (r.view === 'portraits') {
+    show('portraits');
+    portraitsView(r.id);
   } else if (r.view === 'deck') {
     const d = deckById(r.id);
     if (!d) return go('#/decks');
@@ -427,6 +432,9 @@ function photoUi() {
   $('photoTools').hidden = !has;
   $('drop').classList.toggle('has', has);
   $('drop').querySelector('strong')!.textContent = has ? 'Replace the photo' : 'Drop a photo here';
+  $<HTMLAnchorElement>('pickReal').href = `#/portraits/${cur.id}`;
+  $('bCutUndo').hidden = !(undoPhoto && undoPhoto.id === cur.id);
+  if (!cutBusy) $('cutMsg').textContent = '';
 }
 function chips() {
   $('impCount').textContent = `${cur.impacts.length} / ${MAX_IMPACTS}`;
@@ -652,6 +660,7 @@ async function takePhoto(f: File | undefined) {
   c.getContext('2d')!.drawImage(i, 0, 0, c.width, c.height);
   URL.revokeObjectURL(url);
   cur.photo = c.toDataURL(/png|webp|gif/.test(f.type) ? 'image/png' : 'image/jpeg', 0.9);
+  undoPhoto = null;
   cur.zoom = 100;
   cur.px = 0;
   cur.py = 0;
@@ -697,9 +706,182 @@ function abUi() {
 }
 $('noPhoto').onclick = () => {
   cur.photo = '';
+  undoPhoto = null;
   photoUi();
   changed();
 };
+
+/* background remover: runs in the browser, loaded on first use */
+let undoPhoto: { id: string; photo: string } | null = null;
+let cutBusy = false;
+$('bCut').onclick = async () => {
+  if (!cur.photo || cutBusy) return;
+  const card = cur, deck = curDeck, btn = $<HTMLButtonElement>('bCut'), msg = $('cutMsg');
+  cutBusy = true;
+  btn.disabled = true;
+  btn.classList.add('busy');
+  try {
+    const { removeBackground } = await import('./cutout');
+    const before = card.photo;
+    const png = await removeBackground(before, (t) => (msg.textContent = t));
+    card.photo = png;
+    undoPhoto = { id: card.id, photo: before };
+    if (card === cur) {
+      photoUi();
+      changed();
+    } else persist(deck);
+    msg.textContent = 'Background removed. Not clean? Undo it, or try a picture with a plainer background.';
+  } catch (e) {
+    console.error(e);
+    msg.textContent = 'The background could not be removed. Check your internet connection (the tool downloads once), then try again.';
+  }
+  cutBusy = false;
+  btn.disabled = false;
+  btn.classList.remove('busy');
+};
+$('bCutUndo').onclick = () => {
+  if (!undoPhoto || undoPhoto.id !== cur.id) return;
+  cur.photo = undoPhoto.photo;
+  undoPhoto = null;
+  photoUi();
+  changed();
+};
+$('bPhotoDl').onclick = async () => {
+  if (!cur.photo) return;
+  const blob = await pngBlob(cur.photo);
+  if (blob) saveFile(`${slug(cur.name)}-portrait.png`, blob);
+};
+/** Any image URL as a PNG file (keeps transparency). */
+async function pngBlob(src: string): Promise<Blob | null> {
+  const i = await getImg(src);
+  if (!i) return null;
+  const c = document.createElement('canvas');
+  c.width = i.naturalWidth;
+  c.height = i.naturalHeight;
+  c.getContext('2d')!.drawImage(i, 0, 0);
+  return new Promise((r) => c.toBlob(r, 'image/png'));
+}
+
+/* ================= REAL CARD PORTRAITS ================= */
+const ptFilter = { q: '', region: '', suit: '' };
+let ptFor: string | undefined; // card id when picking a portrait for an existing card
+let ptSel: RealCard | undefined;
+$in('aiPrompt').value = AI_PROMPT;
+$('bCopyPrompt').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(AI_PROMPT);
+    toast('Prompt copied.');
+  } catch {
+    $in('aiPrompt').select();
+    toast('Press Ctrl+C (⌘C on a Mac) to copy.');
+  }
+};
+$('ptRegion').innerHTML =
+  '<button type="button" data-pr="" aria-pressed="true">All regions</button>' +
+  REGIONS.map((r) => `<button type="button" data-pr="${r}" aria-pressed="false"><img src="${A}region_${r}.png" alt="">${r}</button>`).join('');
+$('ptSuit').innerHTML =
+  '<button type="button" data-ps="" aria-pressed="true">All suits</button>' +
+  (Object.keys(SUITS) as Suit[]).map((s) => `<button type="button" data-ps="${s}" aria-pressed="false"><img src="${A}badge_${s}.png" alt="">${SUIT_SHORT[s]}</button>`).join('');
+function segPick(id: string, attr: 'pr' | 'ps', key: 'region' | 'suit') {
+  $(id).addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>(`[data-${attr}]`);
+    if (!b) return;
+    ptFilter[key] = b.dataset[attr]!;
+    $$(`#${id} [data-${attr}]`).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    ptGrid();
+  });
+}
+segPick('ptRegion', 'pr', 'region');
+segPick('ptSuit', 'ps', 'suit');
+$in('ptQ').addEventListener('input', () => {
+  ptFilter.q = $in('ptQ').value.trim().toLowerCase();
+  ptGrid();
+});
+function portraitsView(id?: string) {
+  ptFor = id && findCard(id) ? id : undefined;
+  const back = $<HTMLAnchorElement>('ptBack');
+  back.hidden = !ptFor;
+  if (ptFor) back.href = `#/card/${ptFor}`;
+  $('ptUse').textContent = ptFor ? 'Use on my card' : 'Use on a new card';
+  ptGrid();
+}
+async function ptGrid() {
+  const all = await realCards();
+  const f = ptFilter;
+  const hits = all.filter(
+    (c) => (!f.region || c.region === f.region) && (!f.suit || c.suit === f.suit) && (!f.q || c.name.toLowerCase().includes(f.q) || String(c.n) === f.q),
+  );
+  $('ptGrid').innerHTML = hits.length
+    ? hits
+        .map(
+          (c, i) => `<button type="button" class="pt-tile" data-n="${c.n}" style="--i:${Math.min(i, 16)}">
+      <span class="pt-thumb"><img src="${thumbUrl(c)}" alt="" loading="lazy"></span>
+      <span class="pt-cap"><strong>${esc(c.name)}</strong><span class="muted">#${c.n} · ${c.region}</span></span>
+    </button>`,
+        )
+        .join('')
+    : `<p class="muted">${all.length ? 'No card matches.' : 'The card pictures could not load.'}</p>`;
+}
+$('ptGrid').addEventListener('click', async (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-n]');
+  if (!b) return;
+  const c = (await realCards()).find((x) => x.n === Number(b.dataset.n));
+  if (c) openPortrait(c);
+});
+const dlg = $<HTMLDialogElement>('ptDlg');
+function openPortrait(c: RealCard) {
+  ptSel = c;
+  const full = $<HTMLImageElement>('ptFull'), cut = $<HTMLImageElement>('ptCut');
+  full.src = fullUrl(c);
+  full.alt = `The real ${c.name} card`;
+  cut.src = cutUrl(c);
+  cut.alt = `${c.name}, cut out`;
+  $('ptName').textContent = c.name;
+  $('ptMeta').textContent = `Card ${c.n} · ${c.region} · ${SUIT_SHORT[c.suit]}`;
+  dlg.showModal();
+}
+$('ptClose').onclick = () => dlg.close();
+dlg.addEventListener('click', (e) => {
+  if (e.target === dlg) dlg.close(); // click on the backdrop
+});
+$('ptDlCut').onclick = async () => {
+  if (!ptSel) return;
+  const blob = await pngBlob(cutUrl(ptSel));
+  if (blob) saveFile(`${ptSel.n}-${slug(ptSel.name)}-cutout.png`, blob);
+  else toast('The picture could not load.');
+};
+$('ptDlFull').onclick = async () => {
+  if (!ptSel) return;
+  const r = await fetch(fullUrl(ptSel)).catch(() => null);
+  if (r?.ok) saveFile(`${ptSel.n}-${slug(ptSel.name)}.jpg`, await r.blob());
+  else toast('The picture could not load.');
+};
+$('ptUse').onclick = () => {
+  if (!ptSel) return;
+  const rc = ptSel;
+  const hit = ptFor ? findCard(ptFor) : undefined;
+  let deck: Deck, card: Card;
+  if (hit) ({ deck, card } = hit);
+  else {
+    deck = currentDeck();
+    card = blank();
+    card.num = String(deck.cards.length + 1);
+    card.region = rc.region;
+    card.suit = rc.suit;
+    deck.cards.push(card);
+    state.current = deck.id;
+    flipNext = true;
+  }
+  // the real portrait goes exactly where the printed card has it
+  Object.assign(card, { photo: cutUrl(rc), look: 'natural', blend: 0 }, realFit(rc));
+  undoPhoto = null;
+  if (card === cur) changed();
+  else persist(deck);
+  dlg.close();
+  toast(`${rc.name}'s portrait is on the card.`);
+  go(`#/card/${card.id}`);
+};
+
 
 /* top bar */
 $<HTMLSelectElement>('deckSel').addEventListener('change', (e) => {
