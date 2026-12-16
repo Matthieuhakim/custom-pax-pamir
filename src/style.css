@@ -307,8 +307,12 @@ canvas[data-card].drawn{opacity:1}
 #f[data-kind=court] .ev-only{display:none!important}
 #f:not([data-kind=court]) .court-only{display:none!important}
 #f[data-kind=dominance] .event-only{display:none!important}
-#f.icon-top .ev-top-text{display:none}
+#f.icon-top .ev-top-text{display:none!important}
 .half{display:grid;gap:10px;padding:12px 14px;border-radius:12px;background:var(--bg2)}
 .half-tag{font:400 17px var(--fellsc);letter-spacing:.04em}
 .half .seg{background:var(--surface)}
 .seg img{width:20px;height:20px;object-fit:contain}
+#f:not([data-kind=dominance]) .dom-only{display:none!important}
+#f[data-kind=dominance] #kind{margin-bottom:-4px}
+.banner-tag{font:400 14px var(--fellsc);letter-spacing:.06em;border:1.5px solid currentColor;padding:1px 8px;color:var(--muted)}
+#f[data-kind=court] .event-only{display:none!important}

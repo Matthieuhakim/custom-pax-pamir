@@ -86,7 +86,7 @@ export const blank = (): Card => ({
   evT: '', evX: '', evIcon: '', evBX: '', evMode: 'purchased',
 });
 
-const DC_TEXT = 'Resolve a Dominance Check.\nIf successful, clear blocks from map.';
+export const DC_TEXT = 'Resolve a Dominance Check.\nIf successful, clear blocks from map.';
 /** A blank card of a given type, with the real cards' wording for dominance checks. */
 export function blankOf(kind: Kind): Card {
   const c = { ...blank(), kind };

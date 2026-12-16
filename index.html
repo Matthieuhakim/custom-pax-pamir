@@ -91,12 +91,12 @@
       <section class="panel" style="--i:0">
         <h2>Basics</h2>
         <div class="tiles three" id="kind" role="group" aria-label="Card type"></div>
-        <input type="text" id="name" class="title-in" maxlength="40" placeholder="Card title" aria-label="Card title">
+        <input type="text" id="name" class="title-in court-only" maxlength="40" placeholder="Card title" aria-label="Card title">
         <div class="field court-only">
           <span class="lbl">Suit</span>
           <div class="tiles four" id="suit" role="group" aria-label="Suit"></div>
         </div>
-        <div class="field two">
+        <div class="field two court-only">
           <div class="court-only">
             <span class="lbl">Rank</span>
             <div class="stars" id="rank" role="group" aria-label="Rank"></div>
@@ -109,30 +109,26 @@
         </div>
       </section>
 
-      <section class="panel ev-only" style="--i:1">
-        <h2>Event text</h2>
-        <div class="half">
-          <span class="half-tag">If discarded <span class="fine">(top half)</span></span>
-          <div class="seg event-only" id="evIcon" role="group" aria-label="Top half shows"></div>
-          <div class="ev-top-text">
-            <label class="field"><span class="lbl">Title</span><input type="text" id="evT" maxlength="40" placeholder="e.g. Riots in Kabul"></label>
-            <label class="field"><span class="lbl">Effect</span><textarea id="evX" maxlength="140" rows="2"></textarea></label>
-          </div>
+      <section class="panel event-only" style="--i:1">
+        <h2>Top half <span class="banner-tag">If discarded</span></h2>
+        <div class="field">
+          <span class="lbl">Shows</span>
+          <div class="seg" id="evIcon" role="group" aria-label="Top half shows"></div>
         </div>
-        <div class="half">
-          <span class="half-tag">Bottom half <span class="fine">(its title is the card title above)</span></span>
-          <div class="seg event-only" id="evMode" role="group" aria-label="Bottom banner"></div>
-          <label class="field"><span class="lbl">Effect</span><textarea id="evBX" maxlength="160" rows="3"></textarea></label>
+        <div class="ev-top-text">
+          <label class="field"><span class="lbl">Title</span><input type="text" id="evT" maxlength="40" placeholder="e.g. Riots in Kabul"></label>
+          <label class="field"><span class="lbl">Effect</span><textarea id="evX" maxlength="140" rows="2"></textarea></label>
         </div>
       </section>
 
       <section class="panel" style="--i:1">
         <h2><span class="court-only">Portrait</span><span class="ev-only">Picture</span></h2>
+        <p class="fine ev-only dom-only">A dominance check only changes its picture: the text is always the real cards' wording.</p>
         <label class="drop" id="drop">
           <input type="file" id="photo" accept="image/*" class="sr">
           <span class="drop-ic" aria-hidden="true">⇪</span>
           <span><strong>Drop a photo here</strong> or click to choose</span>
-          <span class="fine">A cut-out PNG with a transparent background looks most like the real cards.</span>
+          <span class="fine court-only">A cut-out PNG with a transparent background looks most like the real cards.</span>
         </label>
         <div class="photo-tools" id="photoTools" hidden>
           <div class="field">
@@ -147,6 +143,17 @@
           </div>
           <button type="button" class="btn ghost sm" id="noPhoto">Remove photo</button>
         </div>
+      </section>
+
+      <section class="panel event-only" style="--i:2">
+        <h2>Bottom half</h2>
+        <div class="field">
+          <span class="lbl">Banner</span>
+          <div class="seg" id="evMode" role="group" aria-label="Bottom banner"></div>
+        </div>
+        <label class="field"><span class="lbl">Title</span><input type="text" id="evName" maxlength="40" placeholder="e.g. Nation Building"></label>
+        <label class="field"><span class="lbl">Effect</span><textarea id="evBX" maxlength="160" rows="3"></textarea></label>
+        <label class="field sm-field"><span class="lbl">Card number</span><input type="text" id="evNum" maxlength="6" placeholder="e.g. 112"></label>
       </section>
 
       <section class="panel court-only" style="--i:2">
