@@ -295,7 +295,7 @@ $('bPdf').onclick = async () => {
   toast('Building the print sheet…');
   try {
     const blob = await buildPdf(list, $<HTMLSelectElement>('paper').value as Paper, $in('backs').checked);
-    saveFile('pax-pamir-family-cards.pdf', blob);
+    saveFile('pax-pamir-cards.pdf', blob);
   } catch (e) {
     console.error(e);
     toast('The PDF could not be built. Check your internet connection.');
@@ -303,7 +303,7 @@ $('bPdf').onclick = async () => {
   btn.disabled = false;
 };
 
-$('bExp').onclick = () => saveFile('pax-pamir-family-deck.json', JSON.stringify(deck));
+$('bExp').onclick = () => saveFile('pax-pamir-deck.json', JSON.stringify(deck));
 $in('imp').addEventListener('change', async (e) => {
   const input = e.target as HTMLInputElement;
   const f = input.files?.[0];

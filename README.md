@@ -1,4 +1,4 @@
-# Pax Pamir family cards
+# Pax Pamir card maker
 
 A web app for making custom court cards for **Pax Pamir (Second Edition)**, built from the game's own card art. Pick a region, suit, stars, impact icons and card actions, type the name, flavor text and special ability, upload a photo, and the card redraws as you type at real size (63 × 88 mm, 300 dpi).
 

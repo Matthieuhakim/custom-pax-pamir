@@ -6,7 +6,7 @@ export const ART = 540; // height of the portrait / landscape area
 
 export const SUITS = {
   political: 'Political',
-  intelligence: 'Intelligence (eye)',
+  intelligence: 'Intelligence',
   economic: 'Economic',
   military: 'Military',
 } as const;
@@ -56,13 +56,13 @@ export const ACTION_ORDER = Object.keys(ACTS) as Action[];
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
 export const blank = (): Card => ({
-  id: uid(), name: 'New cousin', region: 'Kabul', num: '', suit: 'political', rank: 1, patriot: '', prize: '',
+  id: uid(), name: 'New card', region: 'Kabul', num: '', suit: 'political', rank: 1, patriot: '', prize: '',
   impacts: [], actions: [], flavor: '', abT: '', abX: '', photo: '', look: 'engraving', blend: 0, zoom: 100, px: 0, py: 0, print: true,
 });
 
 export const samples = (): Card[] => [
-  { ...blank(), name: 'Cousin Karim', region: 'Kabul', num: '1', suit: 'economic', rank: 2, prize: 'british', impacts: ['road', 'road', 'leverage'], actions: ['tax', 'gift'], flavor: 'Sample card. Known across three provinces for lending money at family dinners and collecting it back at weddings, with interest.' },
-  { ...blank(), name: 'Cousin Sofia', region: 'Herat', num: '2', suit: 'intelligence', rank: 2, patriot: 'afghan', impacts: ['spy', 'tribe', 'army', 'fav-intelligence'], actions: ['move'], flavor: 'Sample card. Hears every rumour before it is spoken.', abT: 'Family Network', abX: 'Your spies may move to any card in play.' },
+  { ...blank(), name: 'Caravan Master', region: 'Kabul', num: '1', suit: 'economic', rank: 2, prize: 'british', impacts: ['road', 'road', 'leverage'], actions: ['tax', 'gift'], flavor: 'Sample card. Every bale of silk that crosses the Khyber pays him twice: once going in, once coming out.' },
+  { ...blank(), name: 'Bazaar Informant', region: 'Herat', num: '2', suit: 'intelligence', rank: 2, patriot: 'afghan', impacts: ['spy', 'army', 'fav-intelligence'], actions: ['move'], flavor: 'Sample card. Hears every rumour before it is spoken.', abT: 'Network of Whispers', abX: 'Your spies may move to any card in play.' },
 ];
 
 export const isFav = (t: string): t is `fav-${Suit}` => t.startsWith('fav-');

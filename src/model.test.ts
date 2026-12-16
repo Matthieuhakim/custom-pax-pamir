@@ -24,6 +24,9 @@ describe('repairing loaded cards (fix)', () => {
     const c = fix({ region: 'Paris', suit: 'magic', patriot: 'french', look: 'neon', impacts: ['spy', 'dragon', 'fav-magic'], actions: ['fly'] });
     expect(c).toMatchObject({ region: 'Kabul', suit: 'political', patriot: '', look: 'engraving', impacts: ['spy'], actions: [] });
   });
+  it('ships sample cards that already follow every rule', () => {
+    for (const s of samples()) expect(fix(s)).toEqual(s);
+  });
   it('is stable: fixing a fixed card changes nothing', () => {
     for (const s of samples()) expect(fix(fix(s))).toEqual(fix(s));
   });
