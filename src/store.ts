@@ -25,7 +25,36 @@ const cleanDeck = (x: unknown): Deck | null => {
   return { id: typeof d.id === 'string' ? d.id : uid(), name: typeof d.name === 'string' && d.name ? d.name : 'Untitled deck', cards: d.cards.map(fix), updated: Number(d.updated) || Date.now() };
 };
 
+/** The first version shipped family-themed sample cards; they are not part of the app any more. */
+const isOldSample = (c: Card) => /^cousin /i.test(c.name) && /^sample card\./i.test(c.flavor);
+function tidy(d: Deck): Deck {
+  d.cards = d.cards.filter((c) => !isOldSample(c));
+  for (const c of d.cards) if (/^new cousin$/i.test(c.name)) c.name = 'New card';
+  return d;
+}
+
+const SAMPLES_KEY = 'pp-samples-v2';
+/** Give everyone the sample deck once; if they delete it, it stays deleted. */
+function withSamples(s: Saved): Saved {
+  try {
+    if (localStorage.getItem(SAMPLES_KEY)) return s;
+    localStorage.setItem(SAMPLES_KEY, '1');
+  } catch {
+    return s;
+  }
+  if (!s.decks.some((d) => d.name === 'Sample deck')) s.decks.push(newDeck('Sample deck', samples()));
+  return s;
+}
+
 function load(): Saved {
+  const s = loadRaw();
+  s.decks = s.decks.map(tidy).filter((d) => d.cards.length || d.name !== 'My first deck');
+  if (!s.decks.length) s.decks.push(newDeck('Sample deck', samples()));
+  if (!s.decks.some((d) => d.id === s.current)) s.current = s.decks[0].id;
+  return withSamples(s);
+}
+
+function loadRaw(): Saved {
   const read = (k: string): unknown => {
     try {
       return JSON.parse(localStorage.getItem(k) || 'null');

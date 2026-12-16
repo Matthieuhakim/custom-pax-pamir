@@ -147,12 +147,14 @@
       <section class="panel" style="--i:4">
         <h2>Text</h2>
         <label class="field"><span class="lbl">Flavor text</span><textarea id="flavor" maxlength="400" rows="3" placeholder="A line of history, in italics."></textarea></label>
-        <details class="ability" id="abBox">
-          <summary>Special ability <span class="fine">(a card with one keeps a single action)</span></summary>
-          <label class="field"><span class="lbl">Title</span><input type="text" id="abT" maxlength="34" placeholder="e.g. Indispensable Advisors"></label>
-          <label class="field"><span class="lbl">Text</span><textarea id="abX" maxlength="110" rows="2"></textarea></label>
-          <button type="button" class="btn ghost sm danger" id="noAbility">Remove special ability</button>
-        </details>
+        <div class="ability">
+          <label class="switch"><input type="checkbox" id="abOn"><span class="track" aria-hidden="true"></span><span><strong>Special ability</strong> <span class="fine">(the card then keeps a single action)</span></span></label>
+          <div id="abFields" class="ab-fields">
+            <label class="field"><span class="lbl">Title</span><input type="text" id="abT" maxlength="34" placeholder="e.g. Indispensable Advisors"></label>
+            <label class="field"><span class="lbl">Text</span><textarea id="abX" maxlength="110" rows="2"></textarea></label>
+            <p class="fine">Switch it off to take the ability off the card; the text is kept for later.</p>
+          </div>
+        </div>
       </section>
 
       <section class="panel" style="--i:5">

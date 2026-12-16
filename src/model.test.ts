@@ -19,6 +19,9 @@ describe('repairing loaded cards (fix)', () => {
   it('limits actions to 1 when the card has a special ability, else 3', () => {
     expect(fix({ actions: ['tax', 'gift', 'move', 'battle'] }).actions).toEqual(['tax', 'gift', 'move']);
     expect(fix({ abT: 'X', actions: ['tax', 'gift'] }).actions).toEqual(['tax']);
+    expect(fix({ abT: 'X', ability: false, actions: ['tax', 'gift'] }).actions).toEqual(['tax', 'gift']);
+    expect(fix({ abT: 'X' }).ability).toBe(true);
+    expect(fix({}).ability).toBe(false);
   });
   it('drops unknown values', () => {
     const c = fix({ region: 'Paris', suit: 'magic', patriot: 'french', look: 'neon', impacts: ['spy', 'dragon', 'fav-magic'], actions: ['fly'] });
