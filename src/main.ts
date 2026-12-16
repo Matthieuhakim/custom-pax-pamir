@@ -1,27 +1,21 @@
-/* UI: the form, the live preview, the deck strip, and exports. */
+/* UI: landing page, card editor, decks. Card drawing and rules live in draw.ts / model.ts. */
 import './style.css';
 import { A, forgetImg, getImg, loadFonts, loadMeta } from './assets';
 import { cardCanvas, draw } from './draw';
 import { buildPdf, type Paper } from './pdf';
 import {
-  ACTION_ORDER, ACTS, COUNTED, FACT, IMP, MAX_IMPACTS, REGIONS, SUITS, W,
-  actionCount, actionSprite, blank, fix, isCounted, isFav, maxActions, norm, samples, uid,
-  type Action, type Card, type Impact,
+  ACTION_ORDER, ACTS, COUNTED, FACT, IMP, LOOKS, MAX_IMPACTS, REGIONS, SUITS, W,
+  actionCount, actionSprite, blank, fix, hasAbility, isCounted, isFav, maxActions, norm, uid,
+  type Action, type Card, type CountedAction, type Impact, type Suit,
 } from './model';
+import { currentDeck, deckById, findCard, newDeck, onSaveError, parseDeckFile, persist, state, type Deck } from './store';
 
-const KEY = 'pp-family-deck-v1';
+/* ---------- small helpers ---------- */
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const $in = (id: string) => $<HTMLInputElement>(id);
-
-let deck: Card[];
-try {
-  deck = JSON.parse(localStorage.getItem(KEY) || 'null');
-} catch {
-  deck = [];
-}
-if (!Array.isArray(deck) || !deck.length) deck = samples();
-deck = deck.map(fix);
-let cur = deck[0];
+const $$ = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document) => [...root.querySelectorAll<T & Element>(sel)] as T[];
+const esc = (s: string) => String(s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m]!);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let toastT: number | undefined;
 const toast = (t: string) => {
@@ -31,176 +25,553 @@ const toast = (t: string) => {
   clearTimeout(toastT);
   toastT = window.setTimeout(() => e.classList.remove('show'), 2800);
 };
+onSaveError(toast);
 
-let saveT: number | undefined;
-const persist = () => {
-  clearTimeout(saveT);
-  saveT = window.setTimeout(() => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(deck));
-    } catch {
-      toast('Browser storage is full: save the deck file to keep your work.');
-    }
-  }, 400);
+function saveFile(name: string, data: Blob | string) {
+  const blob = data instanceof Blob ? data : new Blob([data], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+const slug = (s: string) => (s || 'card').normalize('NFD').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'card';
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const ago = (t: number) => {
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} h ago`;
+  return new Date(t).toLocaleDateString();
 };
 
-/* ---------- form ---------- */
-const esc = (s: string) => String(s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m]!);
-const opts = (el: HTMLElement, o: Record<string, string>, none?: string) => {
-  el.innerHTML = (none ? `<option value="">${none}</option>` : '') + Object.entries(o).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
-};
-$('region').innerHTML = REGIONS.map((r) => `<option>${r}</option>`).join('');
-opts($('suit'), SUITS);
-opts($('patriot'), FACT, 'Not a patriot');
-opts($('prize'), FACT, 'No prize');
-$('rank').innerHTML = [1, 2, 3].map((n) => `<button type="button" data-r="${n}" aria-pressed="false" aria-label="${n} star${n > 1 ? 's' : ''}">${'★'.repeat(n)}</button>`).join('');
-const impIcon = (t: Impact) => `${A}${isFav(t) ? `fav_${t.slice(4)}` : t}.png`;
-const impLabel = (t: Impact) => (isFav(t) ? `Favored ${SUITS[t.slice(4) as keyof typeof SUITS].split(' ')[0]}` : IMP[t]);
-const impList: Impact[] = [...(Object.keys(IMP) as Impact[]), ...(Object.keys(SUITS).map((s) => `fav-${s}`) as Impact[])];
-$('addImpact').innerHTML = impList.map((t) => `<button type="button" data-i="${t}" aria-label="Add ${impLabel(t)}"><img src="${impIcon(t)}" alt="">${impLabel(t)}</button>`).join('');
-function actBoxes() {
-  $('actions').innerHTML = Object.entries(ACTS)
-    .map(([k, v]) => {
-      const a = k as Action, n = actionCount(cur, a);
-      const count = isCounted(a)
-        ? `<select class="count" data-count="${a}" aria-label="${v}: number of icons">${Array.from({ length: COUNTED[a] }, (_, i) => `<option value="${i + 1}"${i + 1 === n ? ' selected' : ''}>×${i + 1}</option>`).join('')}</select>`
-        : '';
-      return `<div class="act"><label class="chk"><input type="checkbox" value="${a}"><img src="${A}${actionSprite(a, n, cur.suit)}.png" alt="">${v}</label>${count}</div>`;
-    })
-    .join('');
-  syncCounts();
-}
-/** Count pickers only apply to ticked actions. */
-function syncCounts() {
-  document.querySelectorAll<HTMLSelectElement>('#actions select[data-count]').forEach((s) => (s.disabled = !cur.actions.includes(s.dataset.count as Action)));
-}
-const actInputs = () => document.querySelectorAll<HTMLInputElement>('#actions input');
+/* ---------- card art ---------- */
+const ready = loadMeta()
+  .catch(() => toast('Card art could not load.'))
+  .then(loadFonts);
 
-const fields = ['name', 'region', 'num', 'suit', 'patriot', 'prize', 'flavor', 'abT', 'abX', 'look', 'blend', 'zoom', 'px', 'py'] as const;
-type Field = (typeof fields)[number];
-const numeric: Field[] = ['blend', 'zoom', 'px', 'py'];
-const isField = (k: string): k is Field => (fields as readonly string[]).includes(k);
-
-function fill() {
-  for (const k of fields) $in(k).value = String(cur[k] ?? '');
-  document.querySelectorAll<HTMLButtonElement>('#rank button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.r! === cur.rank)));
-  actBoxes();
-  actInputs().forEach((i) => (i.checked = cur.actions.includes(i.value as Action)));
-  chips();
+/** Draw a small card (deck strips, grids, the home page fan). */
+async function paint(cv: HTMLCanvasElement, card: Card) {
+  await ready;
+  await draw(cv, card, cv.width / W, { hint: false }).catch(console.error);
+  cv.classList.add('drawn');
 }
-function chips() {
-  $('impacts').innerHTML = cur.impacts.length
-    ? cur.impacts.map((t, i) => `<span class="chip"><img src="${impIcon(t)}" alt="">${esc(impLabel(t))}<button type="button" data-rm="${i}" aria-label="Remove ${esc(impLabel(t))}">✕</button></span>`).join('')
-    : '<span class="hint">No impact icons yet.</span>';
-  document.querySelectorAll<HTMLButtonElement>('#addImpact button[data-i="tribe"]').forEach((b) => {
-    b.disabled = cur.suit !== 'political';
-    b.title = b.disabled ? 'Tribes only appear on political cards' : '';
+const thumbHtml = (c: Card, w = 248) => `<canvas width="${w}" height="${Math.round((w * 1039) / 744)}" data-card="${c.id}" aria-hidden="true"></canvas>`;
+function paintAll(root: ParentNode, cards: Card[]) {
+  $$<HTMLCanvasElement>('canvas[data-card]', root).forEach((cv) => {
+    const c = cards.find((x) => x.id === cv.dataset.card);
+    if (c) paint(cv, c);
   });
 }
 
-/* ---------- preview + deck strip ---------- */
+/* ---------- routing ---------- */
+type Route = { view: 'home' } | { view: 'create'; id?: string } | { view: 'decks' } | { view: 'deck'; id: string };
+function parse(): Route {
+  const [, a, b] = location.hash.split('/');
+  if (a === 'card' && b) return { view: 'create', id: b };
+  if (a === 'create') return { view: 'create' };
+  if (a === 'decks') return { view: 'decks' };
+  if (a === 'deck' && b) return { view: 'deck', id: b };
+  return { view: 'home' };
+}
+const go = (hash: string) => {
+  if (location.hash === hash) route();
+  else location.hash = hash;
+};
+
+let shown = '';
+function show(view: string) {
+  for (const v of ['home', 'create', 'decks', 'deck']) {
+    const el = $(`v-${v}`);
+    const on = v === view;
+    el.hidden = !on;
+    if (on && shown !== view) {
+      el.classList.remove('enter');
+      void el.offsetWidth; // restart the entrance animation
+      el.classList.add('enter');
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    }
+  }
+  $$('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === (view === 'deck' ? 'decks' : view)));
+  shown = view;
+}
+
+function route() {
+  const r = parse();
+  if (r.view === 'home') {
+    show('home');
+    homeView();
+  } else if (r.view === 'decks') {
+    show('decks');
+    decksView();
+  } else if (r.view === 'deck') {
+    const d = deckById(r.id);
+    if (!d) return go('#/decks');
+    show('deck');
+    deckView(d);
+  } else {
+    const hit = r.id ? findCard(r.id) : undefined;
+    if (!hit) {
+      const d = currentDeck();
+      const c = d.cards[d.cards.length - 1];
+      return c ? go(`#/card/${c.id}`) : newCard(d);
+    }
+    show('create');
+    openCard(hit.deck, hit.card);
+  }
+}
+window.addEventListener('hashchange', route);
+
+/** Make a new card in a deck and open it in the editor. */
+function newCard(deck = currentDeck()) {
+  const c = blank();
+  c.num = String(deck.cards.length + 1);
+  deck.cards.push(c);
+  state.current = deck.id;
+  persist(deck);
+  flipNext = true;
+  go(`#/card/${c.id}`);
+}
+document.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
+  if (!b) return;
+  if (b.dataset.act === 'new-card') newCard();
+  if (b.dataset.act === 'new-card-here') {
+    const r = parse();
+    newCard(r.view === 'deck' ? deckById(r.id) : undefined);
+  }
+});
+
+/* ================= HOME ================= */
+const showcase: Card[] = [
+  { ...blank(), id: 'show-1', name: 'Caravan Master', region: 'Kabul', num: '1', suit: 'economic', rank: 2, prize: 'british', impacts: ['road', 'road', 'leverage'], actions: ['tax', 'gift'], flavor: 'Every bale of silk that crosses the Khyber pays him twice: once going in, once coming out.' },
+  { ...blank(), id: 'show-2', name: 'Frontier Captain', region: 'Punjab', num: '2', suit: 'military', rank: 3, patriot: 'british', impacts: ['army', 'army', 'road', 'fav-military'], actions: ['move', 'battle'], actionCounts: { move: 2 }, flavor: 'He drew the border twice, and twice the mountains disagreed.' },
+  { ...blank(), id: 'show-3', name: 'Bazaar Informant', region: 'Herat', num: '3', suit: 'intelligence', rank: 1, patriot: 'afghan', impacts: ['spy', 'fav-intelligence'], actions: ['move'], flavor: 'Hears every rumour before it is spoken.', abT: 'Network of Whispers', abX: 'Your spies may move to any card in play.' },
+];
+let fanDone = false;
+function homeView() {
+  if (!fanDone) {
+    fanDone = true;
+    $('fan').innerHTML = showcase.map((c, i) => `<div class="fan-card" style="--i:${i}">${thumbHtml(c, 372)}</div>`).join('');
+    paintAll($('fan'), showcase);
+  }
+  const decks = [...state.decks].sort((a, b) => b.updated - a.updated).slice(0, 3);
+  $('recent').innerHTML = `<div class="sec-head"><h2>Pick up where you left off</h2><a class="link" href="#/decks">All decks →</a></div>
+    <div class="deck-grid">${decks.map(deckTile).join('')}</div>`;
+  paintAll($('recent'), decks.flatMap((d) => d.cards));
+}
+
+/* ================= DECKS ================= */
+function deckTile(d: Deck, i = 0) {
+  const top = d.cards.slice(0, 3);
+  return `<a class="deck-tile" href="#/deck/${d.id}" style="--i:${i}">
+    <div class="stack n${top.length}">${top.map((c, k) => `<div class="s" style="--k:${k}">${thumbHtml(c)}</div>`).join('') || '<div class="s empty">Empty deck</div>'}</div>
+    <div class="dt-text"><strong>${esc(d.name)}</strong><span class="muted">${plural(d.cards.length, 'card')} · edited ${ago(d.updated)}</span></div>
+  </a>`;
+}
+function decksView() {
+  const g = $('deckGrid');
+  g.innerHTML = state.decks.map(deckTile).join('') + `<button type="button" class="deck-tile add" id="tileNewDeck" style="--i:${state.decks.length}"><span class="plus">+</span><strong>New deck</strong></button>`;
+  paintAll(g, state.decks.flatMap((d) => d.cards));
+  $('tileNewDeck').onclick = makeDeck;
+}
+function makeDeck() {
+  const d = newDeck(`Deck ${state.decks.length + 1}`);
+  state.decks.push(d);
+  state.current = d.id;
+  persist(d);
+  go(`#/deck/${d.id}`);
+  setTimeout(() => $in('deckName').select(), 50);
+}
+$('bNewDeck').onclick = makeDeck;
+$in('imp').addEventListener('change', async (e) => {
+  const input = e.target as HTMLInputElement;
+  const f = input.files?.[0];
+  input.value = '';
+  if (!f) return;
+  try {
+    const d = parseDeckFile(await f.text(), f.name.replace(/\.json$/i, '') || 'Loaded deck');
+    state.decks.push(d);
+    persist(d);
+    toast(`Deck loaded: ${plural(d.cards.length, 'card')}.`);
+    go(`#/deck/${d.id}`);
+  } catch {
+    toast('That file is not a deck file.');
+  }
+});
+
+/* ================= ONE DECK ================= */
+let openDeck: Deck;
+function deckView(d: Deck) {
+  openDeck = d;
+  state.current = d.id;
+  $in('deckName').value = d.name;
+  deckMeta();
+  const g = $('cardGrid');
+  g.innerHTML =
+    d.cards
+      .map(
+        (c, i) => `<div class="cg-card" data-id="${c.id}" style="--i:${Math.min(i, 12)}">
+      <a href="#/card/${c.id}" class="cg-face" aria-label="Edit ${esc(c.name)}">${thumbHtml(c)}</a>
+      <div class="cg-row">
+        <label class="check"><input type="checkbox" data-print ${c.print ? 'checked' : ''}> <span class="cg-name">${esc(c.name || 'Untitled')}</span></label>
+        <span class="cg-tools">
+          <button type="button" class="icon-btn" data-dup title="Duplicate" aria-label="Duplicate ${esc(c.name)}">⧉</button>
+          <button type="button" class="icon-btn" data-del title="Delete" aria-label="Delete ${esc(c.name)}">✕</button>
+        </span>
+      </div>
+    </div>`,
+      )
+      .join('') + `<button type="button" class="cg-card add" data-act="new-card-here" style="--i:${Math.min(d.cards.length, 12)}"><span class="plus">+</span>Add a card</button>`;
+  paintAll(g, d.cards);
+}
+function deckMeta() {
+  const d = openDeck;
+  const n = d.cards.filter((c) => c.print).length;
+  $('deckMeta').textContent = `${plural(d.cards.length, 'card')} · edited ${ago(d.updated)}`;
+  $('printCount').textContent = `${n} of ${plural(d.cards.length, 'card')} selected, ${plural(Math.ceil(n / 9), 'page')}`;
+}
+$in('deckName').addEventListener('input', () => {
+  openDeck.name = $in('deckName').value || 'Untitled deck';
+  persist(openDeck);
+});
+$('cardGrid').addEventListener('change', (e) => {
+  const t = e.target as HTMLInputElement;
+  const id = t.closest<HTMLElement>('.cg-card')?.dataset.id;
+  const c = openDeck.cards.find((x) => x.id === id);
+  if (c && t.matches('[data-print]')) {
+    c.print = t.checked;
+    persist(openDeck);
+    deckMeta();
+  }
+});
+$('cardGrid').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-dup],button[data-del]');
+  if (!b) return;
+  const el = b.closest<HTMLElement>('.cg-card')!;
+  const i = openDeck.cards.findIndex((x) => x.id === el.dataset.id);
+  if (i < 0) return;
+  if (b.matches('[data-dup]')) {
+    const c = openDeck.cards[i];
+    openDeck.cards.splice(i + 1, 0, { ...structuredClone(c), id: uid(), name: `${c.name} (copy)` });
+    persist(openDeck);
+    deckView(openDeck);
+    return;
+  }
+  if (!armed(b, 'Click again to delete')) return;
+  el.classList.add('leaving');
+  setTimeout(
+    () => {
+      openDeck.cards.splice(i, 1);
+      persist(openDeck);
+      deckView(openDeck);
+    },
+    reduced ? 0 : 220,
+  );
+});
+const setAllPrint = (v: boolean) => {
+  openDeck.cards.forEach((c) => (c.print = v));
+  $$<HTMLInputElement>('#cardGrid [data-print]').forEach((i) => (i.checked = v));
+  persist(openDeck);
+  deckMeta();
+};
+$('selAll').onclick = () => setAllPrint(true);
+$('selNone').onclick = () => setAllPrint(false);
+$('bExp').onclick = () => saveFile(`${slug(openDeck.name)}.json`, JSON.stringify({ name: openDeck.name, cards: openDeck.cards }));
+$('bDelDeck').onclick = () => {
+  const b = $<HTMLButtonElement>('bDelDeck');
+  if (!armed(b, 'Click again to delete the deck')) return;
+  state.decks.splice(state.decks.indexOf(openDeck), 1);
+  if (!state.decks.length) state.decks.push(newDeck('My deck'));
+  state.current = state.decks[0].id;
+  persist();
+  toast(`Deleted “${openDeck.name}”.`);
+  go('#/decks');
+};
+$('bPdf').onclick = async () => {
+  const list = openDeck.cards.filter((d) => d.print);
+  if (!list.length) return toast('Select at least one card to print.');
+  const btn = $<HTMLButtonElement>('bPdf');
+  btn.disabled = true;
+  btn.classList.add('busy');
+  toast('Building the print sheet…');
+  try {
+    await ready;
+    const blob = await buildPdf(list, $<HTMLSelectElement>('paper').value as Paper, $in('backs').checked);
+    saveFile(`${slug(openDeck.name)}.pdf`, blob);
+  } catch (e) {
+    console.error(e);
+    toast('The PDF could not be built. Check your internet connection.');
+  }
+  btn.disabled = false;
+  btn.classList.remove('busy');
+};
+
+/** Two-step confirm for destructive buttons: returns true on the second click within 3 s. */
+function armed(b: HTMLElement, label: string): boolean {
+  if (b.dataset.armed) {
+    delete b.dataset.armed;
+    return true;
+  }
+  const old = b.innerHTML;
+  b.dataset.armed = '1';
+  b.classList.add('armed');
+  if (!b.classList.contains('icon-btn')) b.textContent = label;
+  else b.title = label;
+  setTimeout(() => {
+    delete b.dataset.armed;
+    b.classList.remove('armed');
+    b.innerHTML = old;
+  }, 3000);
+  return false;
+}
+
+/* ================= EDITOR ================= */
+let cur: Card = blank();
+let curDeck: Deck = currentDeck();
+let flipNext = false;
+
+const SUIT_SHORT: Record<Suit, string> = { political: 'Political', intelligence: 'Intelligence', economic: 'Economic', military: 'Military' };
+const impIcon = (t: Impact) => `${A}${isFav(t) ? `fav_${t.slice(4)}` : t}.png`;
+const impLabel = (t: Impact) => (isFav(t) ? `Favored ${SUIT_SHORT[t.slice(4) as Suit].toLowerCase()}` : IMP[t]);
+const impList: Impact[] = [...(Object.keys(IMP) as Impact[]), ...(Object.keys(SUITS).map((s) => `fav-${s}`) as Impact[])];
+const LOOK_LABEL: Record<(typeof LOOKS)[number], string> = { engraving: 'Old engraving', painted: 'Hand-colored', natural: 'Natural photo' };
+
+/* static pickers */
+$('suit').innerHTML = (Object.keys(SUITS) as Suit[])
+  .map((s) => `<button type="button" class="tile" data-k="suit" data-v="${s}" aria-pressed="false"><img src="${A}badge_${s}.png" alt=""><span>${SUIT_SHORT[s]}</span></button>`)
+  .join('');
+$('region').innerHTML = REGIONS.map((r) => `<button type="button" class="tile" data-k="region" data-v="${r}" aria-pressed="false"><img src="${A}region_${r}.png" alt=""><span>${r}</span></button>`).join('');
+$('look').innerHTML = LOOKS.map((l) => `<button type="button" data-k="look" data-v="${l}" aria-pressed="false">${LOOK_LABEL[l]}</button>`).join('');
+const facSeg = (k: 'patriot' | 'prize', none: string) =>
+  `<button type="button" data-k="${k}" data-v="" aria-pressed="false">${none}</button>` +
+  Object.entries(FACT).map(([f, n]) => `<button type="button" data-k="${k}" data-v="${f}" aria-pressed="false"><i class="dot ${f}"></i>${n}</button>`).join('');
+$('patriot').innerHTML = facSeg('patriot', 'Not a patriot');
+$('prize').innerHTML = facSeg('prize', 'No prize');
+$('addImpact').innerHTML = impList.map((t) => `<button type="button" class="pal" data-i="${t}" title="Add ${impLabel(t)}"><img src="${impIcon(t)}" alt=""><span>${impLabel(t)}</span></button>`).join('');
+
+/* suit-dependent pickers */
+function rankButtons() {
+  $('rank').innerHTML = [1, 2, 3]
+    .map((n) => `<button type="button" data-k="rank" data-v="${n}" aria-pressed="false" aria-label="${plural(n, 'star')}">${`<img src="${A}star_${cur.suit}.png" alt="">`.repeat(n)}</button>`)
+    .join('');
+}
+function actionTiles() {
+  $('actions').innerHTML = ACTION_ORDER.map((a) => {
+    const counts = isCounted(a)
+      ? `<div class="cnt" role="group" aria-label="${ACTS[a]}: number of icons">${Array.from({ length: COUNTED[a] }, (_, i) => `<button type="button" data-a="${a}" data-n="${i + 1}" aria-pressed="false" aria-label="${ACTS[a]} ×${i + 1}">×${i + 1}</button>`).join('')}</div>`
+      : '';
+    return `<div class="act-wrap"><button type="button" class="act" data-a="${a}" aria-pressed="false"><img src="${A}${actionSprite(a, actionCount(cur, a), cur.suit)}.png" alt=""><span>${ACTS[a]}</span></button>${counts}</div>`;
+  }).join('');
+}
+
+const textFields = ['name', 'num', 'flavor', 'abT', 'abX', 'blend', 'zoom', 'px', 'py'] as const;
+type TextField = (typeof textFields)[number];
+const numeric: TextField[] = ['blend', 'zoom', 'px', 'py'];
+const isTextField = (k: string): k is TextField => (textFields as readonly string[]).includes(k);
+
+/** Sync every control with the current card. */
+function fill() {
+  rankButtons();
+  actionTiles();
+  for (const k of textFields) $in(k).value = String(cur[k] ?? '');
+  pressed();
+  chips();
+  acts();
+  photoUi();
+  $<HTMLDetailsElement>('abBox').open = hasAbility(cur);
+}
+function pressed() {
+  $$<HTMLButtonElement>('#f [data-k]').forEach((b) => {
+    const v = String(cur[b.dataset.k as keyof Card] ?? '');
+    b.setAttribute('aria-pressed', String(v === b.dataset.v));
+  });
+}
+function photoUi() {
+  const has = !!cur.photo;
+  $('photoTools').hidden = !has;
+  $('drop').classList.toggle('has', has);
+  $('drop').querySelector('strong')!.textContent = has ? 'Replace the photo' : 'Drop a photo here';
+}
+function chips() {
+  $('impCount').textContent = `${cur.impacts.length} / ${MAX_IMPACTS}`;
+  $('impacts').innerHTML = cur.impacts.length
+    ? cur.impacts.map((t, i) => `<button type="button" class="pill" data-rm="${i}" title="Remove ${esc(impLabel(t))}"><img src="${impIcon(t)}" alt=""><span>${esc(impLabel(t))}</span><b aria-hidden="true">✕</b></button>`).join('')
+    : '<span class="fine empty-row">No icons yet. Pick from the list below.</span>';
+  const full = cur.impacts.length >= MAX_IMPACTS;
+  const hasFav = cur.impacts.some(isFav);
+  $$<HTMLButtonElement>('#addImpact button').forEach((b) => {
+    const t = b.dataset.i as Impact;
+    const tribeOff = t === 'tribe' && cur.suit !== 'political';
+    b.disabled = tribeOff || (full && !(isFav(t) && hasFav));
+    b.title = tribeOff ? 'Tribes only appear on political cards' : b.disabled ? 'A card has at most 4 icons' : `Add ${impLabel(t)}`;
+  });
+}
+function acts() {
+  const max = maxActions(cur);
+  $('actCount').textContent = `${cur.actions.length} / ${max}`;
+  $$<HTMLButtonElement>('#actions .act').forEach((b) => {
+    const a = b.dataset.a as Action;
+    b.setAttribute('aria-pressed', String(cur.actions.includes(a)));
+    b.querySelector('img')!.src = `${A}${actionSprite(a, actionCount(cur, a), cur.suit)}.png`;
+  });
+  $$<HTMLButtonElement>('#actions .cnt button').forEach((b) => {
+    const a = b.dataset.a as Action;
+    b.setAttribute('aria-pressed', String(actionCount(cur, a) === +b.dataset.n!));
+    b.closest('.cnt')!.classList.toggle('on', cur.actions.includes(a));
+  });
+  $('actHint').textContent = hasAbility(cur)
+    ? 'A card with a special ability has 1 action.'
+    : 'Up to 3. Tax can show up to 2 coins, move up to 3 flags and battle up to 2. Actions sit centered under short text and to the right when it is long, like the real cards.';
+}
+
+/* preview */
 const cv = $<HTMLCanvasElement>('cv');
-let rT: number | undefined, busy = false, again = false;
+let busy = false, again = false, rT: number | undefined;
 async function render() {
   if (busy) {
     again = true;
     return;
   }
   busy = true;
-  try {
-    await draw(cv, cur, cv.width / W);
-  } catch (e) {
-    console.error(e);
-  }
+  await ready;
+  await draw(cv, cur, cv.width / W).catch(console.error);
   busy = false;
-  thumb(cur);
+  const t = document.querySelector<HTMLCanvasElement>(`#strip canvas[data-card="${cur.id}"]`);
+  if (t) paint(t, cur);
   if (again) {
     again = false;
     render();
   }
 }
 const changed = () => {
-  persist();
+  persist(curDeck);
   clearTimeout(rT);
-  rT = window.setTimeout(render, 30);
+  rT = window.setTimeout(render, 25);
+  const n = document.querySelector(`#strip .th[data-id="${cur.id}"] .th-name`);
+  if (n) n.textContent = cur.name || 'Untitled';
 };
 
-function strip() {
-  $('strip').innerHTML = deck
-    .map((d) => `<div class="th${d === cur ? ' on' : ''}" data-id="${d.id}"><canvas width="248" height="346" tabindex="0" role="button" aria-label="Edit ${esc(d.name)}"></canvas><span></span><label><input type="checkbox" data-p="${d.id}" ${d.print ? 'checked' : ''}> print</label></div>`)
-    .join('');
-  deck.forEach(thumb);
-}
-function thumb(d: Card) {
-  const el = document.querySelector(`.th[data-id="${d.id}"]`);
-  if (!el) return;
-  draw(el.querySelector('canvas')!, d, 248 / W, { hint: false });
-  el.querySelector('span')!.textContent = d.name;
-}
-function select(d: Card) {
-  cur = d;
+function openCard(deck: Deck, card: Card) {
+  const same = card === cur;
+  cur = card;
+  curDeck = deck;
+  state.current = deck.id;
+  $('deckSel').innerHTML = state.decks.map((d) => `<option value="${d.id}" ${d === deck ? 'selected' : ''}>${esc(d.name)}</option>`).join('') + '<option value="__new">+ New deck</option>';
+  $('cardPos').textContent = `Card ${deck.cards.indexOf(card) + 1} of ${deck.cards.length}`;
+  $('filmTitle').textContent = deck.name;
+  $<HTMLAnchorElement>('toDeck').href = `#/deck/${deck.id}`;
   fill();
   strip();
-  render();
-}
-
-/* ---------- rules on edit ---------- */
-function limitActs(last?: string) {
-  const max = maxActions(cur);
-  if (cur.actions.length > max) {
-    const keep = last && cur.actions.includes(last as Action) ? [last as Action] : [];
-    cur.actions = [...keep, ...cur.actions.filter((a) => a !== last)].slice(0, max).sort((a, b) => ACTION_ORDER.indexOf(a) - ACTION_ORDER.indexOf(b));
-    actInputs().forEach((i) => (i.checked = cur.actions.includes(i.value as Action)));
-    syncCounts();
-    toast(max === 1 ? 'A card with a special ability has 1 card-based action.' : 'A card has at most 3 card-based actions.');
+  if (!same) render();
+  if (flipNext) {
+    flipNext = false;
+    flipIn();
+    setTimeout(() => {
+      $in('name').focus({ preventScroll: true });
+      $in('name').select();
+    }, reduced ? 0 : 450);
   }
 }
+function strip() {
+  $('strip').innerHTML =
+    curDeck.cards
+      .map((c) => `<a class="th${c === cur ? ' on' : ''}" data-id="${c.id}" href="#/card/${c.id}" aria-label="Edit ${esc(c.name)}"${c === cur ? ' aria-current="true"' : ''}>${thumbHtml(c)}<span class="th-name">${esc(c.name || 'Untitled')}</span></a>`)
+      .join('') + '<button type="button" class="th add" data-act="new-card-here-ed" aria-label="New card in this deck"><span class="plus">+</span><span class="th-name">New card</span></button>';
+  paintAll($('strip'), curDeck.cards);
+  document.querySelector('#strip .th.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+$('strip').addEventListener('click', (e) => {
+  if ((e.target as HTMLElement).closest('[data-act="new-card-here-ed"]')) newCard(curDeck);
+});
 
+function flipIn() {
+  if (reduced) return;
+  const f = $('flip');
+  f.classList.add('no-anim', 'flipped');
+  void f.offsetWidth;
+  f.classList.remove('no-anim');
+  requestAnimationFrame(() => f.classList.remove('flipped'));
+}
+
+/* edits */
 $('f').addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement;
-  const k = t.id;
-  if (isField(k)) {
-    (cur as unknown as Record<string, unknown>)[k] = numeric.includes(k) ? +t.value : t.value;
-    if (k === 'suit') {
-      const n0 = cur.impacts.length;
-      cur.impacts = norm(cur.impacts, cur.suit);
-      if (cur.impacts.length < n0) toast('Tribes only appear on political cards, so it was removed.');
-      chips();
-      const keep = cur.actions;
-      actBoxes();
-      actInputs().forEach((i) => (i.checked = keep.includes(i.value as Action)));
-    }
-    changed();
+  if (!isTextField(t.id)) return;
+  (cur as unknown as Record<string, unknown>)[t.id] = numeric.includes(t.id) ? +t.value : t.value;
+  if (t.id === 'abT' || t.id === 'abX') limitActs();
+  changed();
+});
+$('f').addEventListener('submit', (e) => e.preventDefault());
+$('f').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-k]');
+  if (!b) return;
+  const k = b.dataset.k as 'suit' | 'region' | 'rank' | 'look' | 'patriot' | 'prize';
+  const v = b.dataset.v!;
+  (cur as unknown as Record<string, unknown>)[k] = k === 'rank' ? +v : v;
+  if (k === 'suit') {
+    const n0 = cur.impacts.length;
+    cur.impacts = norm(cur.impacts, cur.suit);
+    if (cur.impacts.length < n0) toast('Tribes only appear on political cards, so it was removed.');
+    rankButtons();
+    actionTiles();
+    chips();
+    acts();
   }
-  if (t.dataset.count) {
-    const a = t.dataset.count as Action;
-    if (isCounted(a)) {
-      const n = +t.value;
-      if (n > 1) cur.actionCounts[a] = n;
-      else delete cur.actionCounts[a];
-      const img = t.closest('.act')?.querySelector('img');
-      if (img) img.src = `${A}${actionSprite(a, n, cur.suit)}.png`;
+  pressed();
+  pulse(b);
+  changed();
+});
+const pulse = (el: Element) => {
+  el.classList.remove('pop');
+  void (el as HTMLElement).offsetWidth;
+  el.classList.add('pop');
+};
+
+function limitActs(last?: Action) {
+  const max = maxActions(cur);
+  if (cur.actions.length > max) {
+    const keep = last ? [last] : [];
+    cur.actions = [...keep, ...cur.actions.filter((a) => a !== last)].slice(0, max).sort((a, b) => ACTION_ORDER.indexOf(a) - ACTION_ORDER.indexOf(b));
+    toast(max === 1 ? 'A card with a special ability has 1 action.' : 'A card has at most 3 actions.');
+  }
+  for (const k of Object.keys(cur.actionCounts) as CountedAction[]) if (!cur.actions.includes(k)) delete cur.actionCounts[k];
+  acts();
+}
+$('actions').addEventListener('click', (e) => {
+  const n = (e.target as HTMLElement).closest<HTMLButtonElement>('.cnt button');
+  if (n) {
+    const a = n.dataset.a as Action;
+    if (!isCounted(a)) return;
+    const k = +n.dataset.n!;
+    if (k > 1) cur.actionCounts[a] = k;
+    else delete cur.actionCounts[a];
+    // picking a count also puts the action on the card
+    if (!cur.actions.includes(a)) {
+      cur.actions = [...cur.actions, a].sort((x, y) => ACTION_ORDER.indexOf(x) - ACTION_ORDER.indexOf(y));
+      limitActs(a);
     }
+    if (!cur.actions.includes(a)) delete cur.actionCounts[a];
+    acts();
+    pulse(n);
     changed();
     return;
   }
-  if (t.closest('#actions')) {
-    cur.actions = [...document.querySelectorAll<HTMLInputElement>('#actions input:checked')].map((i) => i.value as Action).sort((a, b) => ACTION_ORDER.indexOf(a) - ACTION_ORDER.indexOf(b));
-    limitActs(t.value);
-    syncCounts();
-    changed();
-  }
-  if (k === 'abT' || k === 'abX') limitActs();
-});
-$('rank').addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest('button');
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button.act');
   if (!b) return;
-  cur.rank = +b.dataset.r!;
-  document.querySelectorAll('#rank button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  const a = b.dataset.a as Action;
+  const on = cur.actions.includes(a);
+  cur.actions = (on ? cur.actions.filter((x) => x !== a) : [...cur.actions, a]).sort((x, y) => ACTION_ORDER.indexOf(x) - ACTION_ORDER.indexOf(y));
+  limitActs(on ? undefined : a);
+  pulse(b);
   changed();
 });
+
 $('addImpact').addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest('button');
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
   if (!b || b.disabled) return;
   const t = b.dataset.i as Impact;
   let next = [...cur.impacts, t];
@@ -208,22 +579,28 @@ $('addImpact').addEventListener('click', (e) => {
   if (next.length > MAX_IMPACTS) return toast('A card has at most 4 impact icons.');
   cur.impacts = norm(next, cur.suit);
   chips();
+  const idx = cur.impacts.lastIndexOf(t);
+  const p = $$('#impacts .pill')[idx];
+  if (p) p.classList.add('pop');
   changed();
 });
 $('impacts').addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest('button');
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-rm]');
   if (!b) return;
-  cur.impacts.splice(+b.dataset.rm!, 1);
-  chips();
-  changed();
+  const i = +b.dataset.rm!;
+  const done = () => {
+    cur.impacts.splice(i, 1);
+    chips();
+    changed();
+  };
+  if (reduced) return done();
+  b.classList.add('out');
+  setTimeout(done, 160);
 });
 
-/* ---------- portrait ---------- */
-$in('photo').addEventListener('change', async (e) => {
-  const input = e.target as HTMLInputElement;
-  const f = input.files?.[0];
-  input.value = '';
-  if (!f) return;
+/* portrait: click or drag and drop */
+async function takePhoto(f: File | undefined) {
+  if (!f || !f.type.startsWith('image/')) return f && toast('That file is not an image.');
   const url = URL.createObjectURL(f);
   const i = await getImg(url);
   forgetImg(url);
@@ -234,127 +611,111 @@ $in('photo').addEventListener('change', async (e) => {
   c.height = Math.round(i.height * k);
   c.getContext('2d')!.drawImage(i, 0, 0, c.width, c.height);
   URL.revokeObjectURL(url);
-  const png = /png|webp|gif/.test(f.type);
-  cur.photo = c.toDataURL(png ? 'image/png' : 'image/jpeg', 0.9);
+  cur.photo = c.toDataURL(/png|webp|gif/.test(f.type) ? 'image/png' : 'image/jpeg', 0.9);
   cur.zoom = 100;
   cur.px = 0;
   cur.py = 0;
-  fill();
+  for (const k2 of ['zoom', 'px', 'py'] as const) $in(k2).value = String(cur[k2]);
+  photoUi();
   changed();
+}
+$in('photo').addEventListener('change', (e) => {
+  const input = e.target as HTMLInputElement;
+  takePhoto(input.files?.[0]);
+  input.value = '';
 });
+const drop = $('drop');
+['dragenter', 'dragover'].forEach((t) =>
+  drop.addEventListener(t, (e) => {
+    e.preventDefault();
+    drop.classList.add('over');
+  }),
+);
+['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+drop.addEventListener('drop', (e) => {
+  e.preventDefault();
+  takePhoto((e as DragEvent).dataTransfer?.files[0]);
+});
+// dropping a photo anywhere on the editor also works
+$('v-create').addEventListener('dragover', (e) => e.preventDefault());
+$('v-create').addEventListener('drop', (e) => {
+  if ((e.target as HTMLElement).closest('#drop')) return;
+  e.preventDefault();
+  takePhoto(e.dataTransfer?.files[0]);
+});
+$('noAbility').onclick = () => {
+  cur.abT = '';
+  cur.abX = '';
+  $in('abT').value = '';
+  $in('abX').value = '';
+  $<HTMLDetailsElement>('abBox').open = false;
+  acts();
+  changed();
+  toast('Special ability removed. The card can have up to 3 actions again.');
+};
 $('noPhoto').onclick = () => {
   cur.photo = '';
+  photoUi();
   changed();
 };
 
-/* ---------- deck ---------- */
-const byId = (id: string) => deck.find((x) => x.id === id)!;
-$('strip').addEventListener('click', (e) => {
-  const t = e.target as HTMLInputElement;
-  if (t.dataset.p) {
-    byId(t.dataset.p).print = t.checked;
-    persist();
-    return;
+/* top bar */
+$<HTMLSelectElement>('deckSel').addEventListener('change', (e) => {
+  const v = (e.target as HTMLSelectElement).value;
+  if (v === '__new') {
+    const d = newDeck(`Deck ${state.decks.length + 1}`);
+    state.decks.push(d);
+    persist(d);
+    return newCard(d);
   }
-  const th = t.closest<HTMLElement>('.th');
-  if (th && t.tagName === 'CANVAS') select(byId(th.dataset.id!));
+  const d = deckById(v)!;
+  state.current = d.id;
+  const c = d.cards[0];
+  if (c) go(`#/card/${c.id}`);
+  else newCard(d);
 });
-$('strip').addEventListener('keydown', (e) => {
-  const t = e.target as HTMLElement;
-  if ((e.key === 'Enter' || e.key === ' ') && t.tagName === 'CANVAS') {
-    e.preventDefault();
-    select(byId(t.closest<HTMLElement>('.th')!.dataset.id!));
-  }
-});
-$('bNew').onclick = () => {
-  const d = blank();
-  d.num = String(deck.length + 1);
-  deck.push(d);
-  persist();
-  select(d);
-};
 $('bDup').onclick = () => {
   const d = { ...structuredClone(cur), id: uid(), name: `${cur.name} (copy)` };
-  deck.splice(deck.indexOf(cur) + 1, 0, d);
-  persist();
-  select(d);
+  curDeck.cards.splice(curDeck.cards.indexOf(cur) + 1, 0, d);
+  persist(curDeck);
+  flipNext = true;
+  go(`#/card/${d.id}`);
+  toast('Card duplicated.');
 };
-let delArm = 0;
 $('bDel').onclick = () => {
-  if (Date.now() - delArm > 3000) {
-    delArm = Date.now();
-    $('bDel').textContent = 'Click again to delete';
-    setTimeout(() => ($('bDel').textContent = 'Delete this card'), 3000);
-    return;
-  }
-  delArm = 0;
-  $('bDel').textContent = 'Delete this card';
-  const i = deck.indexOf(cur);
-  deck.splice(i, 1);
-  if (!deck.length) deck.push(blank());
-  persist();
-  select(deck[Math.max(0, i - 1)]);
+  const b = $<HTMLButtonElement>('bDel');
+  if (!armed(b, 'Click again')) return;
+  const i = curDeck.cards.indexOf(cur);
+  curDeck.cards.splice(i, 1);
+  persist(curDeck);
+  toast(`Deleted “${cur.name}”.`);
+  const next = curDeck.cards[Math.max(0, i - 1)];
+  go(next ? `#/card/${next.id}` : `#/deck/${curDeck.id}`);
 };
-
-/* ---------- exports ---------- */
-function saveFile(name: string, data: Blob | string) {
-  const blob = data instanceof Blob ? data : new Blob([data]);
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-}
-const slug = (s: string) => (s || 'card').normalize('NFD').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'card';
-
 $('bPng').onclick = async () => {
+  await ready;
   const c = await cardCanvas(cur, true);
   c.toBlob((b) => b && saveFile(`${slug(cur.name)}.png`, b), 'image/png');
 };
 
-$('bPdf').onclick = async () => {
-  const list = deck.filter((d) => d.print);
-  if (!list.length) return toast('Tick “print” on at least one card.');
-  const btn = $<HTMLButtonElement>('bPdf');
-  btn.disabled = true;
-  toast('Building the print sheet…');
-  try {
-    const blob = await buildPdf(list, $<HTMLSelectElement>('paper').value as Paper, $in('backs').checked);
-    saveFile('pax-pamir-cards.pdf', blob);
-  } catch (e) {
-    console.error(e);
-    toast('The PDF could not be built. Check your internet connection.');
-  }
-  btn.disabled = false;
-};
-
-$('bExp').onclick = () => saveFile('pax-pamir-deck.json', JSON.stringify(deck));
-$in('imp').addEventListener('change', async (e) => {
-  const input = e.target as HTMLInputElement;
-  const f = input.files?.[0];
-  input.value = '';
-  if (!f) return;
-  try {
-    const d = JSON.parse(await f.text());
-    if (!Array.isArray(d) || !d.length) throw new Error('not a deck');
-    deck = d.map(fix);
-    persist();
-    select(deck[0]);
-    toast(`Deck loaded: ${deck.length} cards.`);
-  } catch {
-    toast('That file is not a deck file.');
-  }
-});
+/* gentle 3D tilt of the preview under the pointer */
+const tilt = $('tilt');
+if (!reduced && matchMedia('(hover: hover)').matches) {
+  tilt.addEventListener('pointermove', (e) => {
+    const r = tilt.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+    tilt.style.setProperty('--rx', `${(-y * 7).toFixed(2)}deg`);
+    tilt.style.setProperty('--ry', `${(x * 9).toFixed(2)}deg`);
+    tilt.style.setProperty('--gx', `${((x + 0.5) * 100).toFixed(1)}%`);
+    tilt.style.setProperty('--gy', `${((y + 0.5) * 100).toFixed(1)}%`);
+  });
+  tilt.addEventListener('pointerleave', () => {
+    tilt.style.setProperty('--rx', '0deg');
+    tilt.style.setProperty('--ry', '0deg');
+  });
+}
 
 /* ---------- start ---------- */
-fill();
-strip();
-loadMeta()
-  .catch(() => toast('Card art could not load.'))
-  .then(loadFonts)
-  .then(() => {
-    render();
-    deck.forEach(thumb);
-  });
+// Repair anything odd in saved data once, then show the page asked for.
+state.decks.forEach((d) => (d.cards = d.cards.map(fix)));
+route();
