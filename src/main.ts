@@ -5,7 +5,7 @@ import { cardCanvas, draw } from './draw';
 import { buildPdf, type Paper } from './pdf';
 import {
   ACTION_ORDER, ACTS, COUNTED, FACT, IMP, LOOKS, MAX_IMPACTS, REGIONS, SUITS, W,
-  actionCount, actionSprite, blank, fix, hasAbility, isCounted, isFav, maxActions, norm, uid,
+  actionCount, actionSprite, blank, fix, samples, hasAbility, isCounted, isFav, maxActions, norm, uid,
   type Action, type Card, type CountedAction, type Impact, type Suit,
 } from './model';
 import { currentDeck, deckById, findCard, newDeck, onSaveError, parseDeckFile, persist, state, type Deck } from './store';
@@ -146,11 +146,10 @@ document.addEventListener('click', (e) => {
 });
 
 /* ================= HOME ================= */
-const showcase: Card[] = [
-  { ...blank(), id: 'show-1', name: 'Caravan Master', region: 'Kabul', num: '1', suit: 'economic', rank: 2, prize: 'british', impacts: ['road', 'road', 'leverage'], actions: ['tax', 'gift'], flavor: 'Every bale of silk that crosses the Khyber pays him twice: once going in, once coming out.' },
-  { ...blank(), id: 'show-2', name: 'Frontier Captain', region: 'Punjab', num: '2', suit: 'military', rank: 3, patriot: 'british', impacts: ['army', 'army', 'road', 'fav-military'], actions: ['move', 'battle'], actionCounts: { move: 2 }, flavor: 'He drew the border twice, and twice the mountains disagreed.' },
-  { ...blank(), id: 'show-3', name: 'Bazaar Informant', region: 'Herat', num: '3', suit: 'intelligence', rank: 1, patriot: 'afghan', impacts: ['spy', 'fav-intelligence'], actions: ['move'], flavor: 'Hears every rumour before it is spoken.', abT: 'Network of Whispers', abX: 'Your spies may move to any card in play.' },
-];
+const showcase: Card[] = (() => {
+  const s = samples();
+  return [s[0], s[2], s[1]].map((c, i) => ({ ...c, id: `show-${i}` }));
+})();
 let fanDone = false;
 function homeView() {
   if (!fanDone) {
@@ -382,7 +381,7 @@ function fill() {
   chips();
   acts();
   photoUi();
-  $<HTMLDetailsElement>('abBox').open = hasAbility(cur);
+  abUi();
 }
 function pressed() {
   $$<HTMLButtonElement>('#f [data-k]').forEach((b) => {
@@ -643,16 +642,18 @@ $('v-create').addEventListener('drop', (e) => {
   e.preventDefault();
   takePhoto(e.dataTransfer?.files[0]);
 });
-$('noAbility').onclick = () => {
-  cur.abT = '';
-  cur.abX = '';
-  $in('abT').value = '';
-  $in('abX').value = '';
-  $<HTMLDetailsElement>('abBox').open = false;
-  acts();
+$in('abOn').addEventListener('change', () => {
+  cur.ability = $in('abOn').checked;
+  abUi();
+  limitActs();
   changed();
-  toast('Special ability removed. The card can have up to 3 actions again.');
-};
+  if (cur.ability && !cur.abT && !cur.abX) $in('abT').focus();
+});
+/** The ability fields show while the ability is switched on; switching it off keeps the text. */
+function abUi() {
+  $in('abOn').checked = cur.ability;
+  $('abFields').hidden = !cur.ability;
+}
 $('noPhoto').onclick = () => {
   cur.photo = '';
   photoUi();

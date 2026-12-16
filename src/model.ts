@@ -45,6 +45,8 @@ export interface Card {
   flavor: string;
   abT: string;
   abX: string;
+  /** Show the special ability on the card (off keeps the text for later). */
+  ability: boolean;
   photo: string;
   look: Look;
   blend: number;
@@ -64,12 +66,16 @@ export const uid = () => Math.random().toString(36).slice(2, 10);
 
 export const blank = (): Card => ({
   id: uid(), name: 'New card', region: 'Kabul', num: '', suit: 'political', rank: 1, patriot: '', prize: '',
-  impacts: [], actions: [], actionCounts: {}, flavor: '', abT: '', abX: '', photo: '', look: 'engraving', blend: 0, zoom: 100, px: 0, py: 0, print: true,
+  impacts: [], actions: [], actionCounts: {}, flavor: '', abT: '', abX: '', ability: false, photo: '', look: 'engraving', blend: 0, zoom: 100, px: 0, py: 0, print: true,
 });
 
 export const samples = (): Card[] => [
-  { ...blank(), name: 'Caravan Master', region: 'Kabul', num: '1', suit: 'economic', rank: 2, prize: 'british', impacts: ['road', 'road', 'leverage'], actions: ['tax', 'gift'], flavor: 'Sample card. Every bale of silk that crosses the Khyber pays him twice: once going in, once coming out.' },
-  { ...blank(), name: 'Bazaar Informant', region: 'Herat', num: '2', suit: 'intelligence', rank: 2, patriot: 'afghan', impacts: ['spy', 'army', 'fav-intelligence'], actions: ['move'], flavor: 'Sample card. Hears every rumour before it is spoken.', abT: 'Network of Whispers', abX: 'Your spies may move to any card in play.' },
+  { ...blank(), name: 'Caravan Master', region: 'Kabul', num: '1', suit: 'economic', rank: 2, prize: 'british', impacts: ['road', 'road', 'leverage'], actions: ['tax', 'gift'], actionCounts: { tax: 2 }, flavor: 'Every bale of silk that crosses the Khyber pays him twice: once going in, once coming out.' },
+  { ...blank(), name: 'Bazaar Informant', region: 'Herat', num: '2', suit: 'intelligence', rank: 2, patriot: 'afghan', impacts: ['spy', 'army', 'fav-intelligence'], actions: ['move'], flavor: 'Hears every rumour before it is spoken.', ability: true, abT: 'Network of Whispers', abX: 'Your spies may move to any card in play.' },
+  { ...blank(), name: 'Frontier Captain', region: 'Punjab', num: '3', suit: 'military', rank: 3, patriot: 'british', impacts: ['army', 'army', 'road', 'fav-military'], actions: ['move', 'battle'], actionCounts: { move: 2 }, flavor: 'He drew the border twice, and twice the mountains disagreed.' },
+  { ...blank(), name: 'Khan of the Hills', region: 'Kandahar', num: '4', suit: 'political', rank: 1, prize: 'russian', impacts: ['tribe', 'army'], actions: ['build', 'betray'], flavor: 'His loyalty is a well-kept secret, mostly from himself.' },
+  { ...blank(), name: 'Court Astrologer', region: 'Persia', num: '5', suit: 'intelligence', rank: 1, impacts: ['spy', 'leverage'], actions: ['gift'], flavor: 'The stars favour whoever pays for the reading.', ability: true, abT: 'Read the Omens', abX: 'Look at the top two cards of the market deck.' },
+  { ...blank(), name: 'Cossack Outrider', region: 'Transcaspia', num: '6', suit: 'military', rank: 2, patriot: 'russian', impacts: ['army', 'road'], actions: ['move', 'battle'], actionCounts: { move: 3, battle: 2 }, flavor: 'Three horses, two rifles, one very long ride south.' },
 ];
 
 /** How many icons an action tile shows on this card (always 1 for gift, build, betray). */
@@ -83,8 +89,8 @@ export function actionCount(c: Pick<Card, 'actionCounts'>, a: Action): number {
 export const actionSprite = (a: Action, count: number, suit: Suit) => `act_${a}${count > 1 ? count : ''}_${suit}`;
 
 export const isFav = (t: string): t is `fav-${Suit}` => t.startsWith('fav-');
-export const hasAbility = (c: Pick<Card, 'abT' | 'abX'>) => !!(c.abT || c.abX);
-export const maxActions = (c: Pick<Card, 'abT' | 'abX'>) => (hasAbility(c) ? MAX_ACTIONS_WITH_ABILITY : MAX_ACTIONS);
+export const hasAbility = (c: Pick<Card, 'abT' | 'abX'> & { ability?: boolean }) => c.ability !== false && !!(c.abT || c.abX);
+export const maxActions = (c: Pick<Card, 'abT' | 'abX'> & { ability?: boolean }) => (hasAbility(c) ? MAX_ACTIONS_WITH_ABILITY : MAX_ACTIONS);
 
 /**
  * Real-card impact order: tribe first (political cards only), same icons grouped,
@@ -109,6 +115,8 @@ const isFaction = (f: unknown): f is Faction => typeof f === 'string' && f in FA
 /** Repair a card loaded from storage or a deck file so it obeys every rule. */
 export function fix(x: unknown): Card {
   const d = { ...blank(), ...(x && typeof x === 'object' ? x : {}) } as Card;
+  // cards saved before the on/off switch show their ability whenever it has text
+  d.ability = typeof d.ability === 'boolean' && x && typeof x === 'object' && 'ability' in x ? d.ability : !!(d.abT || d.abX);
   if (!REGIONS.includes(d.region)) d.region = 'Kabul';
   if (!(d.suit in SUITS)) d.suit = 'political';
   d.impacts = (Array.isArray(d.impacts) ? d.impacts : []).filter(isImpact);
