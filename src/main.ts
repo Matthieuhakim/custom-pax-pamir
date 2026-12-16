@@ -2,7 +2,7 @@
 import './style.css';
 import { A, forgetImg, getImg, loadFonts, loadMeta } from './assets';
 import { cardCanvas, draw } from './draw';
-import { buildPdf, type Paper } from './pdf';
+import { buildPdf, buildZip, type Layout, type Paper } from './pdf';
 import {
   ACTION_ORDER, ACTS, ART, COUNTED, EVENT_ART_H, EVENT_ART_TOP, EV_MODES, FACT, IMP, KINDS, LOOKS, MAX_IMPACTS, REGIONS, SUITS, W, H, ZOOM_MAX, ZOOM_MIN,
   actionCount, actionSprite, blank, blankOf, fix, samples, hasAbility, isCounted, isFav, maxActions, norm, uid,
@@ -304,11 +304,41 @@ $('bPdf').onclick = async () => {
   toast('Building the print sheet…');
   try {
     await ready;
-    const blob = await buildPdf(list, $<HTMLSelectElement>('paper').value as Paper, $in('backs').checked);
+    const blob = await buildPdf(list, $<HTMLSelectElement>('paper').value as Paper, $in('backs').checked, $<HTMLSelectElement>('layout').value as Layout);
     saveFile(`${slug(openDeck.name)}.pdf`, blob);
   } catch (e) {
     console.error(e);
     toast('The PDF could not be built. Check your internet connection.');
+  }
+  btn.disabled = false;
+  btn.classList.remove('busy');
+};
+
+const LAYOUT_HINT: Record<Layout, string> = {
+  shop: 'For a print shop: a 6 mm gap between cards, filled with 3 mm of extra art (bleed) around each card so a cut a little off never shows white. Cut on the marks, then ask for 3 mm rounded corners. A4 and Letter hold 9 cards, A3 holds 16. Print at 100%.',
+  tight: 'Cards touch, 9 per page, cut marks around the edge: quickest to cut at home with a paper trimmer. Print at 100% (not “fit to page”).',
+};
+const layoutHint = () => {
+  const l = $<HTMLSelectElement>('layout').value as Layout;
+  $('layoutHint').textContent = `${LAYOUT_HINT[l]} With card backs on, print double-sided and flip on the long edge.`;
+};
+$('layout').addEventListener('change', layoutHint);
+layoutHint();
+$('bZip').onclick = async () => {
+  const list = openDeck.cards.filter((d) => d.print);
+  if (!list.length) return toast('Select at least one card.');
+  const btn = $<HTMLButtonElement>('bZip');
+  btn.disabled = true;
+  btn.classList.add('busy');
+  try {
+    await ready;
+    const pad = String(list.length).length;
+    const blob = await buildZip(list, (c, i) => `${String(i + 1).padStart(pad, '0')}-${slug(c.name)}`, (n) => toast(`Making the PNGs: ${n} of ${list.length}…`));
+    saveFile(`${slug(openDeck.name)}-cards.zip`, blob);
+    toast('Zip ready.');
+  } catch (e) {
+    console.error(e);
+    toast('The zip could not be made.');
   }
   btn.disabled = false;
   btn.classList.remove('busy');

@@ -264,11 +264,13 @@
     <div class="row">
       <button type="button" class="btn ghost sm" id="selAll">Select all</button>
       <button type="button" class="btn ghost sm" id="selNone">Select none</button>
-      <select id="paper" aria-label="Paper size"><option value="a4">A4</option><option value="letter">Letter</option></select>
+      <select id="layout" aria-label="Sheet layout"><option value="shop">Print shop: gaps and bleed</option><option value="tight">Tight: cards touching</option></select>
+      <select id="paper" aria-label="Paper size"><option value="a4">A4</option><option value="letter">Letter</option><option value="a3">A3</option></select>
       <label class="check"><input type="checkbox" id="backs"> Card backs</label>
       <button type="button" class="btn" id="bPdf">Download PDF</button>
+      <button type="button" class="btn ghost" id="bZip" title="Every selected card as a 300 dpi PNG, with and without bleed">Download PNGs (zip)</button>
     </div>
-    <p class="fine">9 cards per page. Print at 100% (not “fit to page”). With backs on, print double-sided and flip on the long edge.</p>
+    <p class="fine" id="layoutHint"></p>
   </div>
 
   <div class="card-grid" id="cardGrid"></div>
