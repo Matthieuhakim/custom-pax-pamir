@@ -1,7 +1,7 @@
 /* Canvas renderer: draws one card at 300 dpi (744 x 1039), scaled by `s`.
  * Every coordinate here was measured from the real Pax Pamir 2e court cards. */
 import { A, META, getImg, sp } from './assets';
-import { ART, H, W, actionCount, actionSprite, hasAbility, maxActions, type Card, type Impact } from './model';
+import { ART, EVENT_ART_H, EVENT_ART_TOP, H, W, actionCount, actionSprite, hasAbility, maxActions, type Card, type Impact } from './model';
 
 const INK = '#231f20';
 type Ctx = CanvasRenderingContext2D;
@@ -71,6 +71,7 @@ export interface DrawOptions {
 }
 
 export async function draw(cv: HTMLCanvasElement, card: Card, s: number, opt: DrawOptions = {}): Promise<void> {
+  if (card.kind === 'event' || card.kind === 'dominance') return drawEvent(cv, card, s, opt);
   const c = cv.getContext('2d')!;
   const fac = card.patriot, su = card.suit;
   const impName = (t: Impact) => (t.startsWith('fav-') ? `fav_${t.slice(4)}` : (t === 'army' || t === 'road') && fac ? `${t}_${fac}` : t);
@@ -222,6 +223,101 @@ export async function draw(cv: HTMLCanvasElement, card: Card, s: number, opt: Dr
   c.fillStyle = INK;
   lines.forEach((t, i) => c.fillText(t, 36, base + i * lh));
   if (card.num) {
+    c.font = '400 21px "Libre Baskerville","Baskervville",serif';
+    c.textAlign = 'right';
+    c.fillText(card.num, 706, 1001);
+  }
+  c.restore();
+}
+
+/** Wrap like a typesetter: same number of lines as at maxW, but lines as even as possible. */
+function balanced(c: Ctx, text: string, maxW: number): string[] {
+  const n = wrapLines(c, text, () => maxW).length;
+  let lo = 200, hi = maxW;
+  while (hi - lo > 4) {
+    const mid = (lo + hi) / 2;
+    if (wrapLines(c, text, () => mid).length > n) lo = mid;
+    else hi = mid;
+  }
+  return wrapLines(c, text, () => hi);
+}
+
+/* ---------- event and dominance check cards ----------
+ * Top half "if discarded", picture band, bottom half "if purchased" / "until discarded".
+ * Backgrounds, banners and their lettering are cut from the print-and-play cards;
+ * text sizes and centers were measured on cards 101, 105, 109 and 111. */
+async function drawEvent(cv: HTMLCanvasElement, card: Card, s: number, opt: DrawOptions): Promise<void> {
+  const c = cv.getContext('2d')!;
+  const k = card.kind === 'dominance' ? 'dominance' : 'event';
+  const mode = k === 'dominance' ? 'purchased' : card.evMode;
+  const [top, bot, art, photo, wTop, wBot, icon] = await Promise.all([
+    getImg(`${A}ev_top_${k}.jpg`), getImg(`${A}ev_bot_${k}.jpg`), getImg(`${A}ev_art_${k}.jpg`), getImg(card.photo),
+    sp(`ev_w_discarded_${k}`), sp(`ev_w_${mode}_${k}`), card.evIcon && k === 'event' ? sp(`fav_${card.evIcon}`) : Promise.resolve(null),
+  ]);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, cv.width, cv.height);
+  c.setTransform(s, 0, 0, s, 0, 0);
+  c.save();
+  if (opt.round !== false) {
+    rr(c, 0, 0, W, H, 36);
+    c.clip();
+  }
+  /* picture band: the uploaded photo, or the real card's engraving */
+  const pic = photo || art;
+  if (pic) {
+    const off = document.createElement('canvas');
+    off.width = Math.ceil(W * s);
+    off.height = Math.ceil(EVENT_ART_H * s);
+    const o = off.getContext('2d')!;
+    const z = photo ? card.zoom / 100 : 1;
+    const kk = Math.max(W / pic.width, EVENT_ART_H / pic.height) * z;
+    const dw = pic.width * kk, dh = pic.height * kk;
+    const dx = (W - dw) / 2 + (photo ? (card.px / 100) * W : 0), dy = (EVENT_ART_H - dh) / 2 + (photo ? (card.py / 100) * EVENT_ART_H : 0);
+    if (photo) o.filter = LOOK_FILTER[card.look] || 'none';
+    o.drawImage(pic, dx * s, dy * s, dw * s, dh * s);
+    c.drawImage(off, 0, EVENT_ART_TOP, W, EVENT_ART_H);
+  }
+  if (top) c.drawImage(top, 0, 0, W, EVENT_ART_TOP);
+  else {
+    c.fillStyle = k === 'dominance' ? '#8b121e' : '#f1d6d3';
+    c.fillRect(0, 0, W, EVENT_ART_TOP);
+  }
+  if (bot) c.drawImage(bot, 0, EVENT_ART_TOP + EVENT_ART_H, W, H - EVENT_ART_TOP - EVENT_ART_H);
+  if (wTop) c.drawImage(wTop, 125, 219);
+  if (wBot) c.drawImage(wBot, 125, 720);
+
+  const ink = k === 'dominance' ? '#fff' : INK;
+  c.fillStyle = ink;
+  c.textAlign = 'center';
+  /** A bold title over regular text, centered on cy and shrunk to fit maxLines. */
+  const block = (title: string, text: string, cy: number, maxH: number) => {
+    let fs = 37, lines: string[] = [], tf = 46;
+    for (; fs >= 22; fs -= 1) {
+      tf = fs * 1.24;
+      c.font = `400 ${fs}px "Baskervville",serif`;
+      lines = text.trim() ? balanced(c, text.trim(), 672) : [];
+      c.font = `700 ${tf}px "Baskervville",serif`;
+      const n = lines.length + (title ? 1 : 0);
+      if (n * fs * 1.15 <= maxH && c.measureText(title).width <= 690) break;
+    }
+    const lh = fs * 1.15, n = lines.length + (title ? 1 : 0);
+    let y = cy - (n * lh) / 2 + fs * 0.92;
+    if (title) {
+      c.font = `700 ${tf}px "Baskervville",serif`;
+      c.fillText(title, W / 2, y);
+      y += lh;
+    }
+    c.font = `400 ${fs}px "Baskervville",serif`;
+    for (const t of lines) {
+      c.fillText(t, W / 2, y);
+      y += lh;
+    }
+  };
+  if (icon) at(c, icon, W / 2, 127, 1.22);
+  else block(card.evT, card.evX, 127, 175);
+  block(card.name, card.evBX, 886, 190);
+  if (card.num) {
+    c.fillStyle = ink;
     c.font = '400 21px "Libre Baskerville","Baskervville",serif';
     c.textAlign = 'right';
     c.fillText(card.num, 706, 1001);

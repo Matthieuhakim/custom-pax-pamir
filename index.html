@@ -36,7 +36,7 @@
         <button type="button" class="btn primary lg" data-act="new-card">Create a card</button>
         <a class="btn ghost lg" href="#/decks">Open my decks</a>
       </div>
-      <p class="fine">63 × 88 mm · 300 dpi PNG · print-ready PDF sheets with cut marks</p>
+      <p class="fine">Court cards, events and dominance checks · 63 × 88 mm · 300 dpi PNG · print-ready PDF sheets</p>
     </div>
     <div class="fan" id="fan" aria-hidden="true"></div>
   </section>
@@ -90,26 +90,44 @@
     <form id="f" class="panels" autocomplete="off">
       <section class="panel" style="--i:0">
         <h2>Basics</h2>
+        <div class="tiles three" id="kind" role="group" aria-label="Card type"></div>
         <input type="text" id="name" class="title-in" maxlength="40" placeholder="Card title" aria-label="Card title">
-        <div class="field">
+        <div class="field court-only">
           <span class="lbl">Suit</span>
           <div class="tiles four" id="suit" role="group" aria-label="Suit"></div>
         </div>
         <div class="field two">
-          <div>
+          <div class="court-only">
             <span class="lbl">Rank</span>
             <div class="stars" id="rank" role="group" aria-label="Rank"></div>
           </div>
           <label class="sm-field"><span class="lbl">Card number</span><input type="text" id="num" maxlength="6" placeholder="e.g. 12"></label>
         </div>
-        <div class="field">
+        <div class="field court-only">
           <span class="lbl">Region</span>
           <div class="tiles six" id="region" role="group" aria-label="Region"></div>
         </div>
       </section>
 
+      <section class="panel ev-only" style="--i:1">
+        <h2>Event text</h2>
+        <div class="half">
+          <span class="half-tag">If discarded <span class="fine">(top half)</span></span>
+          <div class="seg event-only" id="evIcon" role="group" aria-label="Top half shows"></div>
+          <div class="ev-top-text">
+            <label class="field"><span class="lbl">Title</span><input type="text" id="evT" maxlength="40" placeholder="e.g. Riots in Kabul"></label>
+            <label class="field"><span class="lbl">Effect</span><textarea id="evX" maxlength="140" rows="2"></textarea></label>
+          </div>
+        </div>
+        <div class="half">
+          <span class="half-tag">Bottom half <span class="fine">(its title is the card title above)</span></span>
+          <div class="seg event-only" id="evMode" role="group" aria-label="Bottom banner"></div>
+          <label class="field"><span class="lbl">Effect</span><textarea id="evBX" maxlength="160" rows="3"></textarea></label>
+        </div>
+      </section>
+
       <section class="panel" style="--i:1">
-        <h2>Portrait</h2>
+        <h2><span class="court-only">Portrait</span><span class="ev-only">Picture</span></h2>
         <label class="drop" id="drop">
           <input type="file" id="photo" accept="image/*" class="sr">
           <span class="drop-ic" aria-hidden="true">⇪</span>
@@ -123,7 +141,7 @@
           </div>
           <div class="sliders">
             <label><span class="lbl">Zoom</span><input type="range" id="zoom" min="100" max="300"></label>
-            <label><span class="lbl">Fade into sky</span><input type="range" id="blend" min="0" max="100"></label>
+            <label class="court-only"><span class="lbl">Fade into sky</span><input type="range" id="blend" min="0" max="100"></label>
             <label><span class="lbl">Left / right</span><input type="range" id="px" min="-50" max="50"></label>
             <label><span class="lbl">Up / down</span><input type="range" id="py" min="-50" max="50"></label>
           </div>
@@ -131,20 +149,20 @@
         </div>
       </section>
 
-      <section class="panel" style="--i:2">
+      <section class="panel court-only" style="--i:2">
         <h2>Impact icons <span class="count" id="impCount"></span></h2>
         <div class="on-card" id="impacts" aria-label="Icons on the card"></div>
         <div class="palette" id="addImpact" aria-label="Add an icon"></div>
         <p class="fine">Click to add. Ordered like the real cards: tribe first (political only), matching icons together, favored suit last.</p>
       </section>
 
-      <section class="panel" style="--i:3">
+      <section class="panel court-only" style="--i:3">
         <h2>Card actions <span class="count" id="actCount"></span></h2>
         <div class="acts" id="actions"></div>
         <p class="fine" id="actHint"></p>
       </section>
 
-      <section class="panel" style="--i:4">
+      <section class="panel court-only" style="--i:4">
         <h2>Text</h2>
         <label class="field"><span class="lbl">Flavor text</span><textarea id="flavor" maxlength="400" rows="3" placeholder="A line of history, in italics."></textarea></label>
         <div class="ability">
@@ -157,7 +175,7 @@
         </div>
       </section>
 
-      <section class="panel" style="--i:5">
+      <section class="panel court-only" style="--i:5">
         <h2>Loyalty</h2>
         <div class="field">
           <span class="lbl">Patriot of <span class="fine">(colored name bar; armies and roads take its color)</span></span>

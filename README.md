@@ -1,6 +1,6 @@
 # Pax Pamir card maker
 
-A web app for making custom court cards for **Pax Pamir (Second Edition)**, built from the game's own card art. Pick a region, suit, stars, impact icons and card actions, type the name, flavor text and special ability, upload a photo, and the card redraws as you type at real size (63 × 88 mm, 300 dpi).
+A web app for making custom court cards, event cards and dominance checks for **Pax Pamir (Second Edition)**, built from the game's own card art. Pick a region, suit, stars, impact icons and card actions, type the name, flavor text and special ability, upload a photo, and the card redraws as you type at real size (63 × 88 mm, 300 dpi).
 
 - Export a card as a 300 dpi PNG, or the deck as a print-ready PDF (9 cards per A4 or Letter page, with cut marks and an optional mirrored page of card backs for double-sided printing).
 - Keep several decks. They are saved in your browser (localStorage), and each can be saved to and loaded from a JSON deck file.
@@ -20,7 +20,7 @@ npm run build    # type-check and build to dist/
 | File | What it does |
 | --- | --- |
 | `src/model.ts` | Card data, card rules (`norm`, `fix`) |
-| `src/draw.ts` | Canvas renderer, with layout measured from the real cards |
+| `src/draw.ts` | Canvas renderer for court, event and dominance check cards, with layout measured from the real cards |
 | `src/pdf.ts` | Print sheet builder |
 | `src/main.ts` | Landing page, card editor, decks views, exports |
 | `src/store.ts` | Several named decks, saved in localStorage (migrates the older single deck) |
