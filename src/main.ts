@@ -643,6 +643,16 @@ $('v-create').addEventListener('drop', (e) => {
   e.preventDefault();
   takePhoto(e.dataTransfer?.files[0]);
 });
+$('noAbility').onclick = () => {
+  cur.abT = '';
+  cur.abX = '';
+  $in('abT').value = '';
+  $in('abX').value = '';
+  $<HTMLDetailsElement>('abBox').open = false;
+  acts();
+  changed();
+  toast('Special ability removed. The card can have up to 3 actions again.');
+};
 $('noPhoto').onclick = () => {
   cur.photo = '';
   photoUi();
