@@ -1,0 +1,50 @@
+:root{color-scheme:light dark;--bg:light-dark(#efe6d0,#1d1814);--panel:light-dark(#fbf7ec,#2a231d);--ink:light-dark(#2a1f16,#efe6d6);--soft:light-dark(#6b5a48,#b8a894);--line:light-dark(#d6c7a6,#4a3d31);--acc:#a8321f;--acc2:light-dark(#7d4f93,#c49ad4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Baskervville",Georgia,serif;overflow-x:clip}
+header{background:#3b1d14;color:#f6ead2;padding:18px 20px}
+header h1{margin:0;font:600 36px/1.05 "Baskervville",Georgia,serif}
+header p{margin:6px 0 0;color:#e2cfae;max-width:72ch}
+main{max-width:1240px;margin:0 auto;padding:18px 16px;display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.stage{position:sticky;top:12px;display:grid;gap:12px}
+@media(max-width:860px){.stage{position:static}}
+#cv{width:100%;max-width:440px;height:auto;display:block;filter:drop-shadow(0 6px 14px rgba(0,0,0,.35));margin:0 auto}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,.btn{font:600 16px "Baskervville",serif;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;position:relative}
+button.main{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.6;cursor:wait}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,label.chk:focus-within,.btn:focus-within{outline:3px solid var(--acc2);outline-offset:2px}
+form{display:grid;gap:14px}
+fieldset{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:12px 14px 14px;margin:0;display:grid;gap:10px}
+legend{font:700 18px "Baskervville",serif;padding:0 6px}
+label{display:grid;gap:4px;font-weight:500}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+input[type=text],select,textarea{font:16px "Baskervville",serif;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:light-dark(#fff,#1d1814);color:var(--ink);width:100%}
+textarea{min-height:84px;resize:vertical}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-width:48px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+label.chk{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:44px;cursor:pointer;font-weight:500}
+label.chk input{width:20px;height:20px;accent-color:var(--acc)}
+label.chk img{width:34px;height:34px;object-fit:contain}
+.chips{display:flex;flex-wrap:wrap;gap:6px;min-height:44px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 6px;background:light-dark(#fff,#1d1814)}
+.chip img{width:28px;height:28px;object-fit:contain}
+.chip button{min-height:36px;min-width:36px;padding:0;border:0;background:none;font-size:18px}
+.addimp button{display:inline-flex;gap:6px;align-items:center;padding:4px 10px}
+.addimp img{width:30px;height:30px;object-fit:contain}
+.hint{color:var(--soft);font-size:15px;margin:0}
+.deck{max-width:1240px;margin:0 auto;padding:0 16px 28px}
+.deck h2{font:600 28px/1.1 "Baskervville",serif;margin:8px 0 10px}
+.strip{display:flex;gap:12px;overflow-x:auto;padding:6px 2px 12px}
+.th{flex:none;width:122px;display:grid;gap:4px;text-align:center;font-size:14px}
+.th canvas{width:122px;height:auto;border-radius:7px;cursor:pointer;outline-offset:3px}
+.th.on canvas{outline:3px solid var(--acc)}
+.th label{display:flex;justify-content:center;gap:4px;align-items:center;font-weight:400}
+.hide{position:absolute;opacity:0;width:1px;height:1px}
+footer{max-width:1240px;margin:0 auto;padding:0 16px 30px;color:var(--soft);font-size:14px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#3b1d14;color:#f6ead2;padding:10px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+#toast.show{opacity:1}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
