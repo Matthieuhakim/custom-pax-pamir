@@ -4,9 +4,9 @@ import { A, forgetImg, getImg, loadFonts, loadMeta } from './assets';
 import { cardCanvas, draw } from './draw';
 import { buildPdf, type Paper } from './pdf';
 import {
-  ACTION_ORDER, ACTS, FACT, IMP, LOOKS, MAX_IMPACTS, REGIONS, SUITS, W,
-  blank, fix, hasAbility, isFav, maxActions, norm, uid,
-  type Action, type Card, type Impact, type Suit,
+  ACTION_ORDER, ACTS, COUNTED, FACT, IMP, LOOKS, MAX_IMPACTS, REGIONS, SUITS, W,
+  actionCount, actionSprite, blank, fix, hasAbility, isCounted, isFav, maxActions, norm, uid,
+  type Action, type Card, type CountedAction, type Impact, type Suit,
 } from './model';
 import { currentDeck, deckById, findCard, newDeck, onSaveError, parseDeckFile, persist, state, type Deck } from './store';
 
@@ -148,7 +148,7 @@ document.addEventListener('click', (e) => {
 /* ================= HOME ================= */
 const showcase: Card[] = [
   { ...blank(), id: 'show-1', name: 'Caravan Master', region: 'Kabul', num: '1', suit: 'economic', rank: 2, prize: 'british', impacts: ['road', 'road', 'leverage'], actions: ['tax', 'gift'], flavor: 'Every bale of silk that crosses the Khyber pays him twice: once going in, once coming out.' },
-  { ...blank(), id: 'show-2', name: 'Frontier Captain', region: 'Punjab', num: '2', suit: 'military', rank: 3, patriot: 'british', impacts: ['army', 'army', 'road', 'fav-military'], actions: ['move', 'battle'], flavor: 'He drew the border twice, and twice the mountains disagreed.' },
+  { ...blank(), id: 'show-2', name: 'Frontier Captain', region: 'Punjab', num: '2', suit: 'military', rank: 3, patriot: 'british', impacts: ['army', 'army', 'road', 'fav-military'], actions: ['move', 'battle'], actionCounts: { move: 2 }, flavor: 'He drew the border twice, and twice the mountains disagreed.' },
   { ...blank(), id: 'show-3', name: 'Bazaar Informant', region: 'Herat', num: '3', suit: 'intelligence', rank: 1, patriot: 'afghan', impacts: ['spy', 'fav-intelligence'], actions: ['move'], flavor: 'Hears every rumour before it is spoken.', abT: 'Network of Whispers', abX: 'Your spies may move to any card in play.' },
 ];
 let fanDone = false;
@@ -360,7 +360,12 @@ function rankButtons() {
     .join('');
 }
 function actionTiles() {
-  $('actions').innerHTML = ACTION_ORDER.map((a) => `<button type="button" class="act" data-a="${a}" aria-pressed="false"><img src="${A}act_${a}_${cur.suit}.png" alt=""><span>${ACTS[a]}</span></button>`).join('');
+  $('actions').innerHTML = ACTION_ORDER.map((a) => {
+    const counts = isCounted(a)
+      ? `<div class="cnt" role="group" aria-label="${ACTS[a]}: number of icons">${Array.from({ length: COUNTED[a] }, (_, i) => `<button type="button" data-a="${a}" data-n="${i + 1}" aria-pressed="false" aria-label="${ACTS[a]} ×${i + 1}">×${i + 1}</button>`).join('')}</div>`
+      : '';
+    return `<div class="act-wrap"><button type="button" class="act" data-a="${a}" aria-pressed="false"><img src="${A}${actionSprite(a, actionCount(cur, a), cur.suit)}.png" alt=""><span>${ACTS[a]}</span></button>${counts}</div>`;
+  }).join('');
 }
 
 const textFields = ['name', 'num', 'flavor', 'abT', 'abX', 'blend', 'zoom', 'px', 'py'] as const;
@@ -408,10 +413,19 @@ function chips() {
 function acts() {
   const max = maxActions(cur);
   $('actCount').textContent = `${cur.actions.length} / ${max}`;
-  $$<HTMLButtonElement>('#actions .act').forEach((b) => b.setAttribute('aria-pressed', String(cur.actions.includes(b.dataset.a as Action))));
+  $$<HTMLButtonElement>('#actions .act').forEach((b) => {
+    const a = b.dataset.a as Action;
+    b.setAttribute('aria-pressed', String(cur.actions.includes(a)));
+    b.querySelector('img')!.src = `${A}${actionSprite(a, actionCount(cur, a), cur.suit)}.png`;
+  });
+  $$<HTMLButtonElement>('#actions .cnt button').forEach((b) => {
+    const a = b.dataset.a as Action;
+    b.setAttribute('aria-pressed', String(actionCount(cur, a) === +b.dataset.n!));
+    b.closest('.cnt')!.classList.toggle('on', cur.actions.includes(a));
+  });
   $('actHint').textContent = hasAbility(cur)
     ? 'A card with a special ability has 1 action.'
-    : 'Up to 3. They sit centered under short text and to the right when the text is long, like the real cards.';
+    : 'Up to 3. Tax can show up to 2 coins, move up to 3 flags and battle up to 2. Actions sit centered under short text and to the right when it is long, like the real cards.';
 }
 
 /* preview */
@@ -524,9 +538,28 @@ function limitActs(last?: Action) {
     cur.actions = [...keep, ...cur.actions.filter((a) => a !== last)].slice(0, max).sort((a, b) => ACTION_ORDER.indexOf(a) - ACTION_ORDER.indexOf(b));
     toast(max === 1 ? 'A card with a special ability has 1 action.' : 'A card has at most 3 actions.');
   }
+  for (const k of Object.keys(cur.actionCounts) as CountedAction[]) if (!cur.actions.includes(k)) delete cur.actionCounts[k];
   acts();
 }
 $('actions').addEventListener('click', (e) => {
+  const n = (e.target as HTMLElement).closest<HTMLButtonElement>('.cnt button');
+  if (n) {
+    const a = n.dataset.a as Action;
+    if (!isCounted(a)) return;
+    const k = +n.dataset.n!;
+    if (k > 1) cur.actionCounts[a] = k;
+    else delete cur.actionCounts[a];
+    // picking a count also puts the action on the card
+    if (!cur.actions.includes(a)) {
+      cur.actions = [...cur.actions, a].sort((x, y) => ACTION_ORDER.indexOf(x) - ACTION_ORDER.indexOf(y));
+      limitActs(a);
+    }
+    if (!cur.actions.includes(a)) delete cur.actionCounts[a];
+    acts();
+    pulse(n);
+    changed();
+    return;
+  }
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button.act');
   if (!b) return;
   const a = b.dataset.a as Action;

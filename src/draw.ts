@@ -1,7 +1,7 @@
 /* Canvas renderer: draws one card at 300 dpi (744 x 1039), scaled by `s`.
  * Every coordinate here was measured from the real Pax Pamir 2e court cards. */
 import { A, META, getImg, sp } from './assets';
-import { ART, H, W, hasAbility, maxActions, type Card, type Impact } from './model';
+import { ART, H, W, actionCount, actionSprite, hasAbility, maxActions, type Card, type Impact } from './model';
 
 const INK = '#231f20';
 type Ctx = CanvasRenderingContext2D;
@@ -78,7 +78,7 @@ export async function draw(cv: HTMLCanvasElement, card: Card, s: number, opt: Dr
   const [parch, art, photo, band, bottom, badge, star, region, frame, ...rest] = await Promise.all([
     getImg(`${A}parchment.jpg`), getImg(`${A}art_${card.region}_${su}.jpg`), getImg(card.photo),
     sp(`band_${fac || 'plain'}`), sp(`bottom_${card.prize || 'none'}`), sp(`badge_${su}`), sp(`star_${su}`), sp(`region_${card.region}`), sp('frame'),
-    ...card.impacts.slice(0, 4).map((t) => sp(impName(t))), ...acts.map((a) => sp(`act_${a}_${su}`)),
+    ...card.impacts.slice(0, 4).map((t) => sp(impName(t))), ...acts.map((a) => sp(actionSprite(a, actionCount(card, a), su))),
   ]);
   const impI = rest.slice(0, Math.min(4, card.impacts.length)), actI = rest.slice(impI.length);
   c.setTransform(1, 0, 0, 1, 0, 0);

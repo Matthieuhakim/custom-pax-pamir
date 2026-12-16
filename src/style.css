@@ -289,3 +289,9 @@ canvas[data-card].drawn{opacity:1}
 .print-bar select{min-height:34px;padding:5px 30px 5px 12px;border-radius:999px;font-size:13px}
 @media(max-width:900px){.hero{padding-top:0}.fan{height:330px;margin-top:-10px}}
 @media(max-width:560px){.field.two{grid-template-columns:auto minmax(0,1fr);gap:12px}.sliders{grid-template-columns:1fr}.ed-top{gap:8px}.ed-tools .btn{padding:5px 10px}}
+.act-wrap{display:grid;gap:6px;align-content:start}
+.cnt{display:flex;gap:2px;justify-content:center;background:var(--bg2);border-radius:999px;padding:2px;opacity:.55;transition:opacity .2s}
+.cnt.on,.act-wrap:hover .cnt{opacity:1}
+.cnt button{flex:1;border:0;background:none;border-radius:999px;padding:3px 0;font:600 11.5px var(--sans);color:var(--muted);cursor:pointer;transition:background .2s,color .2s,box-shadow .2s}
+.cnt button:hover{color:var(--ink)}
+.cnt.on button[aria-pressed=true]{background:#fff;color:var(--acc);box-shadow:var(--sh1)}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fix, norm, samples } from './model';
+import { actionCount, actionSprite, fix, norm, samples } from './model';
 
 describe('impact order (norm)', () => {
   it('puts tribe first, groups same icons, leverage then favored suit last', () => {
@@ -29,5 +29,21 @@ describe('repairing loaded cards (fix)', () => {
   });
   it('is stable: fixing a fixed card changes nothing', () => {
     for (const s of samples()) expect(fix(fix(s))).toEqual(fix(s));
+  });
+});
+
+describe('action icon counts', () => {
+  it('caps counts at the real cards: tax 2, move 3, battle 2, others 1', () => {
+    const c = fix({ actions: ['tax', 'move', 'battle'], actionCounts: { tax: 5, move: 3, battle: 0 } });
+    expect(c.actionCounts).toEqual({ tax: 2, move: 3 });
+    expect(actionCount(c, 'battle')).toBe(1);
+    expect(actionCount({ actionCounts: { gift: 3 } as never }, 'gift')).toBe(1);
+  });
+  it('drops counts for actions the card does not have', () => {
+    expect(fix({ actions: ['tax'], actionCounts: { move: 2, tax: 2 } }).actionCounts).toEqual({ tax: 2 });
+  });
+  it('names the sprite with the count only when above 1', () => {
+    expect(actionSprite('move', 3, 'military')).toBe('act_move3_military');
+    expect(actionSprite('tax', 1, 'economic')).toBe('act_tax_economic');
   });
 });
