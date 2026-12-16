@@ -24,6 +24,11 @@ export type Action = keyof typeof ACTS;
 export type Impact = keyof typeof IMP | `fav-${Suit}`;
 export type Look = (typeof LOOKS)[number];
 
+/** Actions whose tile can show the icon more than once, with the most copies the real cards print. */
+export const COUNTED = { tax: 2, move: 3, battle: 2 } as const;
+export type CountedAction = keyof typeof COUNTED;
+export const isCounted = (a: string): a is CountedAction => a in COUNTED;
+
 export interface Card {
   id: string;
   name: string;
@@ -35,6 +40,8 @@ export interface Card {
   prize: Faction | '';
   impacts: Impact[];
   actions: Action[];
+  /** Icon count for tax / move / battle tiles; missing means 1. */
+  actionCounts: Partial<Record<CountedAction, number>>;
   flavor: string;
   abT: string;
   abX: string;
@@ -57,13 +64,23 @@ export const uid = () => Math.random().toString(36).slice(2, 10);
 
 export const blank = (): Card => ({
   id: uid(), name: 'New card', region: 'Kabul', num: '', suit: 'political', rank: 1, patriot: '', prize: '',
-  impacts: [], actions: [], flavor: '', abT: '', abX: '', photo: '', look: 'engraving', blend: 0, zoom: 100, px: 0, py: 0, print: true,
+  impacts: [], actions: [], actionCounts: {}, flavor: '', abT: '', abX: '', photo: '', look: 'engraving', blend: 0, zoom: 100, px: 0, py: 0, print: true,
 });
 
 export const samples = (): Card[] => [
   { ...blank(), name: 'Caravan Master', region: 'Kabul', num: '1', suit: 'economic', rank: 2, prize: 'british', impacts: ['road', 'road', 'leverage'], actions: ['tax', 'gift'], flavor: 'Sample card. Every bale of silk that crosses the Khyber pays him twice: once going in, once coming out.' },
   { ...blank(), name: 'Bazaar Informant', region: 'Herat', num: '2', suit: 'intelligence', rank: 2, patriot: 'afghan', impacts: ['spy', 'army', 'fav-intelligence'], actions: ['move'], flavor: 'Sample card. Hears every rumour before it is spoken.', abT: 'Network of Whispers', abX: 'Your spies may move to any card in play.' },
 ];
+
+/** How many icons an action tile shows on this card (always 1 for gift, build, betray). */
+export function actionCount(c: Pick<Card, 'actionCounts'>, a: Action): number {
+  if (!isCounted(a)) return 1;
+  const n = Math.round(Number(c.actionCounts?.[a]) || 1);
+  return Math.max(1, Math.min(COUNTED[a], n));
+}
+
+/** Sprite name of an action tile, e.g. act_move3_military. */
+export const actionSprite = (a: Action, count: number, suit: Suit) => `act_${a}${count > 1 ? count : ''}_${suit}`;
 
 export const isFav = (t: string): t is `fav-${Suit}` => t.startsWith('fav-');
 export const hasAbility = (c: Pick<Card, 'abT' | 'abX'>) => !!(c.abT || c.abX);
@@ -98,6 +115,9 @@ export function fix(x: unknown): Card {
   d.actions = (Array.isArray(d.actions) ? d.actions : []).filter(isAction);
   d.impacts = norm(d.impacts, d.suit);
   d.actions = d.actions.slice(0, maxActions(d));
+  const counts: Card['actionCounts'] = {};
+  for (const a of d.actions) if (isCounted(a) && actionCount(d, a) > 1) counts[a] = actionCount(d, a);
+  d.actionCounts = counts;
   if (!isFaction(d.patriot)) d.patriot = '';
   if (!isFaction(d.prize)) d.prize = '';
   if (!LOOKS.includes(d.look)) d.look = 'engraving';

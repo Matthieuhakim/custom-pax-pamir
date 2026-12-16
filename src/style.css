@@ -48,3 +48,10 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 30px;color:var(--soft);font
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#3b1d14;color:#f6ead2;padding:10px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
 #toast.show{opacity:1}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
+
+#actions .act{display:flex;align-items:center;gap:6px}
+#actions .act .chk{flex:1;min-width:0}
+#actions select.count{width:auto;padding:6px 8px;min-height:44px}
+#actions select.count:disabled{opacity:.45}
+label.chk input,label.chk img{flex-shrink:0}
+#actions{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}

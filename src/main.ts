@@ -4,8 +4,8 @@ import { A, forgetImg, getImg, loadFonts, loadMeta } from './assets';
 import { cardCanvas, draw } from './draw';
 import { buildPdf, type Paper } from './pdf';
 import {
-  ACTION_ORDER, ACTS, FACT, IMP, MAX_IMPACTS, REGIONS, SUITS, W,
-  blank, fix, isFav, maxActions, norm, samples, uid,
+  ACTION_ORDER, ACTS, COUNTED, FACT, IMP, MAX_IMPACTS, REGIONS, SUITS, W,
+  actionCount, actionSprite, blank, fix, isCounted, isFav, maxActions, norm, samples, uid,
   type Action, type Card, type Impact,
 } from './model';
 
@@ -59,7 +59,20 @@ const impLabel = (t: Impact) => (isFav(t) ? `Favored ${SUITS[t.slice(4) as keyof
 const impList: Impact[] = [...(Object.keys(IMP) as Impact[]), ...(Object.keys(SUITS).map((s) => `fav-${s}`) as Impact[])];
 $('addImpact').innerHTML = impList.map((t) => `<button type="button" data-i="${t}" aria-label="Add ${impLabel(t)}"><img src="${impIcon(t)}" alt="">${impLabel(t)}</button>`).join('');
 function actBoxes() {
-  $('actions').innerHTML = Object.entries(ACTS).map(([k, v]) => `<label class="chk"><input type="checkbox" value="${k}"><img src="${A}act_${k}_${cur.suit}.png" alt="">${v}</label>`).join('');
+  $('actions').innerHTML = Object.entries(ACTS)
+    .map(([k, v]) => {
+      const a = k as Action, n = actionCount(cur, a);
+      const count = isCounted(a)
+        ? `<select class="count" data-count="${a}" aria-label="${v}: number of icons">${Array.from({ length: COUNTED[a] }, (_, i) => `<option value="${i + 1}"${i + 1 === n ? ' selected' : ''}>×${i + 1}</option>`).join('')}</select>`
+        : '';
+      return `<div class="act"><label class="chk"><input type="checkbox" value="${a}"><img src="${A}${actionSprite(a, n, cur.suit)}.png" alt="">${v}</label>${count}</div>`;
+    })
+    .join('');
+  syncCounts();
+}
+/** Count pickers only apply to ticked actions. */
+function syncCounts() {
+  document.querySelectorAll<HTMLSelectElement>('#actions select[data-count]').forEach((s) => (s.disabled = !cur.actions.includes(s.dataset.count as Action)));
 }
 const actInputs = () => document.querySelectorAll<HTMLInputElement>('#actions input');
 
@@ -138,6 +151,7 @@ function limitActs(last?: string) {
     const keep = last && cur.actions.includes(last as Action) ? [last as Action] : [];
     cur.actions = [...keep, ...cur.actions.filter((a) => a !== last)].slice(0, max).sort((a, b) => ACTION_ORDER.indexOf(a) - ACTION_ORDER.indexOf(b));
     actInputs().forEach((i) => (i.checked = cur.actions.includes(i.value as Action)));
+    syncCounts();
     toast(max === 1 ? 'A card with a special ability has 1 card-based action.' : 'A card has at most 3 card-based actions.');
   }
 }
@@ -158,9 +172,22 @@ $('f').addEventListener('input', (e) => {
     }
     changed();
   }
+  if (t.dataset.count) {
+    const a = t.dataset.count as Action;
+    if (isCounted(a)) {
+      const n = +t.value;
+      if (n > 1) cur.actionCounts[a] = n;
+      else delete cur.actionCounts[a];
+      const img = t.closest('.act')?.querySelector('img');
+      if (img) img.src = `${A}${actionSprite(a, n, cur.suit)}.png`;
+    }
+    changed();
+    return;
+  }
   if (t.closest('#actions')) {
     cur.actions = [...document.querySelectorAll<HTMLInputElement>('#actions input:checked')].map((i) => i.value as Action).sort((a, b) => ACTION_ORDER.indexOf(a) - ACTION_ORDER.indexOf(b));
     limitActs(t.value);
+    syncCounts();
     changed();
   }
   if (k === 'abT' || k === 'abX') limitActs();
