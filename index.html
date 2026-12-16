@@ -3,104 +3,230 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
 <title>Pax Pamir card maker</title>
-<link rel="icon" type="image/png" href="/assets/badge_political.png">
+<link rel="icon" type="image/png" href="./assets/badge_political.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&family=Libre+Baskerville&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&family=Libre+Baskerville&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <meta name="description" content="Make custom Pax Pamir (Second Edition) court cards from the game's own card art: real size, 300 dpi PNGs and print-ready PDF sheets.">
 </head>
 <body>
-<header>
-<h1>Pax Pamir card maker</h1>
-<p>Built from the game's own card art. Fill in the fields and upload a photo; the card redraws as you type, at real size (63 × 88 mm, 300 dpi). Every card is kept in the deck below.</p>
+<header class="nav">
+  <a class="brand" href="#/" aria-label="Pax Pamir card maker, home">
+    <img src="./assets/badge_political.png" alt="">
+    <span>Pax Pamir <em>card maker</em></span>
+  </a>
+  <nav aria-label="Main">
+    <a href="#/" data-nav="home">Home</a>
+    <a href="#/create" data-nav="create">Create</a>
+    <a href="#/decks" data-nav="decks">Decks</a>
+  </nav>
+  <button type="button" class="btn primary sm" data-act="new-card"><span aria-hidden="true">+</span> New card</button>
 </header>
-<main>
-<section class="stage" aria-label="Card preview">
-<canvas id="cv" width="744" height="1039" role="img" aria-label="Card preview"></canvas>
-<div class="row" style="justify-content:center">
-<button type="button" class="main" id="bPng">Download this card (PNG)</button>
-<button type="button" id="bPdf">Print sheet (PDF)</button>
-</div>
-<div class="row" style="justify-content:center">
-<select id="paper" aria-label="Paper size" style="width:auto"><option value="a4">A4</option><option value="letter">Letter</option></select>
-<label class="chk"><input type="checkbox" id="backs"> Add card backs</label>
-</div>
-<p class="hint" style="text-align:center">9 cards per page with cut marks. Print at 100% (no “fit to page”). With backs on, print double-sided, flipping on the long edge.</p>
-</section>
 
-<form id="f" autocomplete="off">
-<fieldset>
-<legend>Identity</legend>
-<label>Card title (name)<input type="text" id="name" maxlength="40"></label>
-<div class="g2">
-<label>Region<select id="region"></select></label>
-<label>Card number<input type="text" id="num" maxlength="6"></label>
-</div>
-<div class="g2">
-<label>Suit<select id="suit"></select></label>
-<div><span style="font-weight:500">Rank (stars)</span><div class="seg" id="rank"></div></div>
-</div>
-</fieldset>
+<!-- ========== HOME ========== -->
+<main id="v-home" class="view" hidden>
+  <section class="hero">
+    <div class="hero-text">
+      <p class="eyebrow">For Pax Pamir, Second Edition</p>
+      <h1>Forge your own court cards.</h1>
+      <p class="lead">Built from the game's own card art and measured from the real cards, so what you make shuffles right into your deck. Type, pick a few icons, add a portrait, and print at real size.</p>
+      <div class="cta">
+        <button type="button" class="btn primary lg" data-act="new-card">Create a card</button>
+        <a class="btn ghost lg" href="#/decks">Open my decks</a>
+      </div>
+      <p class="fine">63 × 88 mm · 300 dpi PNG · print-ready PDF sheets with cut marks</p>
+    </div>
+    <div class="fan" id="fan" aria-hidden="true"></div>
+  </section>
 
-<fieldset>
-<legend>Loyalty</legend>
-<div class="g2">
-<label>Patriot of (colored name bar)<select id="patriot"></select></label>
-<label>Prize for (stripe at the bottom)<select id="prize"></select></label>
-</div>
-<p class="hint">A patriot's armies and roads take its coalition's color automatically.</p>
-</fieldset>
+  <section class="steps" aria-label="How it works">
+    <article class="step" style="--i:0">
+      <div class="step-ic"><img src="./assets/region_Kabul.png" alt=""></div>
+      <h3>Pick a region and suit</h3>
+      <p>The landscape, badge, stars and colors follow your choice, just like the printed cards.</p>
+    </article>
+    <article class="step" style="--i:1">
+      <div class="step-ic"><img src="./assets/act_battle_military.png" alt=""></div>
+      <h3>Add icons and actions</h3>
+      <p>Click icons on and off. The card's rules (order, limits) are handled for you.</p>
+    </article>
+    <article class="step" style="--i:2">
+      <div class="step-ic"><img src="./assets/back.jpg" alt="" class="mini-back"></div>
+      <h3>Print and play</h3>
+      <p>Nine cards per page with cut marks, and matching card backs for double-sided printing.</p>
+    </article>
+  </section>
 
-<fieldset>
-<legend>Impact icons (up to 4)</legend>
-<p class="hint">Ordered like the real cards: tribe first (political cards only), matching icons side by side, favored suit always last (one per card).</p>
-<div class="chips" id="impacts"></div>
-<div class="row addimp" id="addImpact"></div>
-</fieldset>
-
-<fieldset>
-<legend>Card-based actions</legend>
-<div class="g2" id="actions"></div>
-<p class="hint">Up to 3, or just 1 when the card has a special ability. Like the real cards, they sit centered under short text and to the right when the text is long.</p>
-</fieldset>
-
-<fieldset>
-<legend>Text</legend>
-<label>Flavor text (italic story)<textarea id="flavor" maxlength="400"></textarea></label>
-<label>Special ability title<input type="text" id="abT" maxlength="34"></label>
-<label>Special ability text<textarea id="abX" maxlength="110" style="min-height:64px"></textarea></label>
-</fieldset>
-
-<fieldset>
-<legend>Portrait</legend>
-<div class="row"><label class="btn" style="display:inline-flex;align-items:center">Upload photo<input type="file" id="photo" accept="image/*" class="hide"></label><button type="button" id="noPhoto">Remove photo</button></div>
-<p class="hint">A cut-out PNG (transparent background) looks most like the real cards: the region's landscape shows behind the person.</p>
-<div class="g2">
-<label>Look<select id="look"><option value="engraving">Old engraving</option><option value="painted">Hand-colored print</option><option value="natural">Natural</option></select></label>
-<label>Fade top into sky<input type="range" id="blend" min="0" max="100"></label>
-<label>Zoom<input type="range" id="zoom" min="100" max="300"></label>
-<label>Left / right<input type="range" id="px" min="-50" max="50"></label>
-<label>Up / down<input type="range" id="py" min="-50" max="50"></label>
-</div>
-</fieldset>
-</form>
+  <section class="recent" id="recent" aria-label="Your decks"></section>
 </main>
 
-<section class="deck" aria-label="Deck">
-<h2>Your deck</h2>
-<div class="row">
-<button type="button" id="bNew">New card</button>
-<button type="button" id="bDup">Duplicate this card</button>
-<button type="button" id="bDel">Delete this card</button>
-<button type="button" id="bExp">Save deck file</button>
-<label class="btn" style="display:inline-flex;align-items:center">Load deck file<input type="file" id="imp" accept=".json,application/json" class="hide"></label>
-</div>
-<p class="hint">Tick “print” on the cards that go on the PDF sheet. The deck is remembered in this browser; save the deck file to keep a backup.</p>
-<div class="strip" id="strip"></div>
-</section>
-<footer>Card art, icons and card back from the Pax Pamir (Second Edition) print-and-play files and the Rally the Troops module (CC BY-NC-SA 4.0), by Cole Wehrle and Wehrlegig Games. For personal, non-commercial use only.</footer>
-<div id="toast" role="status"></div>
+<!-- ========== EDITOR ========== -->
+<main id="v-create" class="view editor" hidden>
+  <div class="ed-top">
+    <div class="ed-crumb">
+      <label class="deck-pick"><span class="sr">Deck</span><select id="deckSel"></select></label>
+      <span class="muted" id="cardPos"></span>
+    </div>
+    <div class="ed-tools">
+      <button type="button" class="btn ghost sm" id="bDup" title="Duplicate this card">Duplicate</button>
+      <button type="button" class="btn ghost sm danger" id="bDel" title="Delete this card">Delete</button>
+      <button type="button" class="btn sm" id="bPng">Download PNG</button>
+    </div>
+  </div>
+
+  <div class="ed-grid">
+    <section class="stage" aria-label="Card preview">
+      <div class="tilt" id="tilt">
+        <div class="flip" id="flip">
+          <canvas id="cv" width="744" height="1039" role="img" aria-label="Card preview"></canvas>
+          <img class="back" src="./assets/back.jpg" alt="">
+        </div>
+      </div>
+      <p class="fine center">Real size 63 × 88 mm. Changes save automatically.</p>
+    </section>
+
+    <form id="f" class="panels" autocomplete="off">
+      <section class="panel" style="--i:0">
+        <h2>Basics</h2>
+        <input type="text" id="name" class="title-in" maxlength="40" placeholder="Card title" aria-label="Card title">
+        <div class="field">
+          <span class="lbl">Suit</span>
+          <div class="tiles four" id="suit" role="group" aria-label="Suit"></div>
+        </div>
+        <div class="field two">
+          <div>
+            <span class="lbl">Rank</span>
+            <div class="stars" id="rank" role="group" aria-label="Rank"></div>
+          </div>
+          <label class="sm-field"><span class="lbl">Card number</span><input type="text" id="num" maxlength="6" placeholder="e.g. 12"></label>
+        </div>
+        <div class="field">
+          <span class="lbl">Region</span>
+          <div class="tiles six" id="region" role="group" aria-label="Region"></div>
+        </div>
+      </section>
+
+      <section class="panel" style="--i:1">
+        <h2>Portrait</h2>
+        <label class="drop" id="drop">
+          <input type="file" id="photo" accept="image/*" class="sr">
+          <span class="drop-ic" aria-hidden="true">⇪</span>
+          <span><strong>Drop a photo here</strong> or click to choose</span>
+          <span class="fine">A cut-out PNG with a transparent background looks most like the real cards.</span>
+        </label>
+        <div class="photo-tools" id="photoTools" hidden>
+          <div class="field">
+            <span class="lbl">Look</span>
+            <div class="seg" id="look" role="group" aria-label="Look"></div>
+          </div>
+          <div class="sliders">
+            <label><span class="lbl">Zoom</span><input type="range" id="zoom" min="100" max="300"></label>
+            <label><span class="lbl">Fade into sky</span><input type="range" id="blend" min="0" max="100"></label>
+            <label><span class="lbl">Left / right</span><input type="range" id="px" min="-50" max="50"></label>
+            <label><span class="lbl">Up / down</span><input type="range" id="py" min="-50" max="50"></label>
+          </div>
+          <button type="button" class="btn ghost sm" id="noPhoto">Remove photo</button>
+        </div>
+      </section>
+
+      <section class="panel" style="--i:2">
+        <h2>Impact icons <span class="count" id="impCount"></span></h2>
+        <div class="on-card" id="impacts" aria-label="Icons on the card"></div>
+        <div class="palette" id="addImpact" aria-label="Add an icon"></div>
+        <p class="fine">Click to add. Ordered like the real cards: tribe first (political only), matching icons together, favored suit last.</p>
+      </section>
+
+      <section class="panel" style="--i:3">
+        <h2>Card actions <span class="count" id="actCount"></span></h2>
+        <div class="acts" id="actions"></div>
+        <p class="fine" id="actHint"></p>
+      </section>
+
+      <section class="panel" style="--i:4">
+        <h2>Text</h2>
+        <label class="field"><span class="lbl">Flavor text</span><textarea id="flavor" maxlength="400" rows="3" placeholder="A line of history, in italics."></textarea></label>
+        <details class="ability" id="abBox">
+          <summary>Special ability <span class="fine">(a card with one keeps a single action)</span></summary>
+          <label class="field"><span class="lbl">Title</span><input type="text" id="abT" maxlength="34" placeholder="e.g. Indispensable Advisors"></label>
+          <label class="field"><span class="lbl">Text</span><textarea id="abX" maxlength="110" rows="2"></textarea></label>
+        </details>
+      </section>
+
+      <section class="panel" style="--i:5">
+        <h2>Loyalty</h2>
+        <div class="field">
+          <span class="lbl">Patriot of <span class="fine">(colored name bar; armies and roads take its color)</span></span>
+          <div class="seg fac" id="patriot" role="group" aria-label="Patriot of"></div>
+        </div>
+        <div class="field">
+          <span class="lbl">Prize for <span class="fine">(stripe at the bottom)</span></span>
+          <div class="seg fac" id="prize" role="group" aria-label="Prize for"></div>
+        </div>
+      </section>
+    </form>
+  </div>
+
+  <section class="film" aria-label="Cards in this deck">
+    <div class="film-head">
+      <h2 id="filmTitle">This deck</h2>
+      <a href="#" id="toDeck" class="link">Print or manage this deck →</a>
+    </div>
+    <div class="strip" id="strip"></div>
+  </section>
+</main>
+
+<!-- ========== DECKS ========== -->
+<main id="v-decks" class="view" hidden>
+  <div class="page-head">
+    <div>
+      <h1>Your decks</h1>
+      <p class="muted">Decks are kept in this browser. Save a deck file to back one up or share it.</p>
+    </div>
+    <div class="row">
+      <label class="btn ghost">Load deck file<input type="file" id="imp" accept=".json,application/json" class="sr"></label>
+      <button type="button" class="btn primary" id="bNewDeck">New deck</button>
+    </div>
+  </div>
+  <div class="deck-grid" id="deckGrid"></div>
+</main>
+
+<!-- ========== ONE DECK ========== -->
+<main id="v-deck" class="view" hidden>
+  <a href="#/decks" class="link back-link">← All decks</a>
+  <div class="page-head">
+    <div class="deck-title">
+      <input type="text" id="deckName" maxlength="60" aria-label="Deck name">
+      <p class="muted" id="deckMeta"></p>
+    </div>
+    <div class="row">
+      <button type="button" class="btn ghost" id="bExp">Save deck file</button>
+      <button type="button" class="btn ghost danger" id="bDelDeck">Delete deck</button>
+      <button type="button" class="btn primary" data-act="new-card-here">Add a card</button>
+    </div>
+  </div>
+
+  <div class="print-bar">
+    <div class="pb-text">
+      <strong>Print sheet</strong>
+      <span class="muted" id="printCount"></span>
+    </div>
+    <div class="row">
+      <button type="button" class="btn ghost sm" id="selAll">Select all</button>
+      <button type="button" class="btn ghost sm" id="selNone">Select none</button>
+      <select id="paper" aria-label="Paper size"><option value="a4">A4</option><option value="letter">Letter</option></select>
+      <label class="check"><input type="checkbox" id="backs"> Card backs</label>
+      <button type="button" class="btn" id="bPdf">Download PDF</button>
+    </div>
+    <p class="fine">9 cards per page. Print at 100% (not “fit to page”). With backs on, print double-sided and flip on the long edge.</p>
+  </div>
+
+  <div class="card-grid" id="cardGrid"></div>
+</main>
+
+<footer class="foot">Card art, icons and card back from the Pax Pamir (Second Edition) print-and-play files and the Rally the Troops module (CC BY-NC-SA 4.0), by Cole Wehrle and Wehrlegig Games. A fan project for personal, non-commercial use only.</footer>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script type="module" src="/src/main.ts"></script>
 </body>
